@@ -93,17 +93,17 @@ else
   ln -sf "$TARGET" "$ALIAS_TARGET"
 fi
 
-printf '\n\033[32m✔ Antigravity Bypass Russia успешно установлен!\033[0m\n'
-printf 'Доступные команды:\n'
+printf '\n\033[32m✔ Antigravity Bypass Russia successfully installed!\033[0m\n'
+printf 'Available commands:\n'
 printf '  • antigravity-bypass-russia\n'
 printf '  • ag-bypass\n\n'
 
 # Check if INSTALL_DIR is in PATH
 if [[ ":$PATH:" != *":${INSTALL_DIR}:"* ]]; then
-  printf '\033[33mПредупреждение: %s отсутствует в вашем $PATH.\033[0m\n' "$INSTALL_DIR"
-  printf 'Добавьте в ~/.bashrc или ~/.zshrc:\n'
+  printf '\033[33mWarning: %s is missing from your $PATH.\033[0m\n' "$INSTALL_DIR"
+  printf 'Add to ~/.bashrc or ~/.zshrc:\n'
   printf '  export PATH="%s:$PATH"\n\n' "$INSTALL_DIR"
 fi
 
-printf 'Для запуска разблокировки выполните:\n'
+printf 'To start the tool, run:\n'
 printf '  ag-bypass\n'

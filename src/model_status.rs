@@ -67,18 +67,18 @@ impl Observation {
     }
     pub fn label(&self) -> &'static str {
         match self.state {
-            State::Disabled => "Наблюдение отключено",
-            State::NoLogs => "Журналы не найдены",
-            State::NoRecentEvents => "Нет свежих событий",
-            State::Unreadable => "Журналы недоступны",
-            State::StreamStarted => "В журнале: начало ответа",
-            State::RegionBlocked => "В журнале: отказ по региону",
-            State::AccountIneligible => "В журнале: аккаунт не допущен (не баг)",
-            State::VerificationRequired => "В журнале: нужна верификация (аккаунт)",
-            State::LicenseRequired => "В журнале: лицензия #3501 (не баг)",
-            State::DeadLocalProxy => "В журнале: мёртвый локальный прокси",
-            State::RateLimited => "В журнале: достигнут лимит запросов",
-            State::RequestFailed => "В журнале: ошибка запроса",
+            State::Disabled => "Surveillance down.",
+            State::NoLogs => "No magazines found.",
+            State::NoRecentEvents => "No fresh developments.",
+            State::Unreadable => "Journals not available",
+            State::StreamStarted => "In the journal: Beginning of the answer",
+            State::RegionBlocked => "In Journal: Rejection by Region",
+            State::AccountIneligible => "In the log: account is not allowed (not a bug)",
+            State::VerificationRequired => "In the journal: you need verification (account)",
+            State::LicenseRequired => "License #3501 (not a bug)",
+            State::DeadLocalProxy => "In the Journal: Dead Local Proxy",
+            State::RateLimited => "In the journal, the limit of requests has been reached",
+            State::RequestFailed => "In the journal: query error",
         }
     }
     pub fn warning(&self) -> bool {

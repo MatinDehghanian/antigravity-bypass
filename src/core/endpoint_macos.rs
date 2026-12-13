@@ -108,7 +108,7 @@ mod platform {
         match fs::read(state_path()) {
             Ok(bytes) => serde_json::from_slice(&bytes)
                 .map(Some)
-                .map_err(|_| "Повреждена копия настроек endpoint macOS".into()),
+                .map_err(|_| "A copy of the endpoint macOS settings is damaged".into()),
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
             Err(error) => Err(error.to_string()),
         }
@@ -152,7 +152,7 @@ mod platform {
             .as_deref()
             .is_some_and(|value| !super::super::endpoint_env::managed_endpoint(value));
         if custom {
-            notes.push("App: собственный CLOUD_CODE_URL сессии сохранён".to_string());
+            notes.push("App: Own CLOUD_CODE_URL session saved".to_string());
         } else {
             if current.as_deref() != Some(DAILY) && state.session_original.is_none() {
                 state.session_original = Some(current);
@@ -164,7 +164,9 @@ mod platform {
                 let plist = agent_plist();
                 match read_profile(&path)? {
                     Some(existing) if existing == plist => {}
-                    Some(_) => notes.push(format!("{}: чужой файл сохранён", path.display())),
+                    Some(_) => {
+                        notes.push(format!("{}: Someone else's file is saved", path.display()))
+                    }
                     None => {
                         if let Some(parent) = path.parent() {
                             if !parent.exists() {
@@ -176,7 +178,7 @@ mod platform {
                         robust_write_file(&path, plist.as_bytes())?;
                     }
                 }
-                notes.push("App: CLOUD_CODE_URL сессии указывает на daily".into());
+                notes.push("App: CLOUD_CODE_URL session indicates daily".into());
             }
         }
 
@@ -187,10 +189,7 @@ mod platform {
             }
             let text = existing.clone().unwrap_or_default();
             let Some(updated) = with_block(&text) else {
-                notes.push(format!(
-                    "{}: собственный CLOUD_CODE_URL сохранён",
-                    path.display()
-                ));
+                notes.push(format!("{}: Own CLOUD_CODE_URL saved", path.display()));
                 continue;
             };
             if updated == text {
@@ -204,7 +203,7 @@ mod platform {
                 save(&state)?;
             }
             robust_write_file(&path, updated.as_bytes())?;
-            notes.push(format!("CLI: CLOUD_CODE_URL добавлен в {}", path.display()));
+            notes.push(format!("CLOUD_CODE_URL added to {}", path.display()));
         }
         Ok(notes.join("; "))
     }

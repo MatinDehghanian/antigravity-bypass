@@ -130,7 +130,7 @@ mod tests {
     #[test]
     fn port_53_message_names_the_owner_when_known() {
         let plain = super::port_53_busy_message(&[]);
-        assert!(plain.ends_with("DNS-фильтр)"), "{plain}");
+        assert!(plain.ends_with("DNS filter)"), "{plain}");
         let named = super::port_53_busy_message(&["AdGuardSvc.exe (PID 4120)".into()]);
         assert!(named.ends_with(": AdGuardSvc.exe (PID 4120)"), "{named}");
         let error = crate::diagnostics::attempt::classify_error("network", &named, None, None);
@@ -370,7 +370,7 @@ mod tests {
         assert!(coverage
             .notes
             .iter()
-            .any(|note| note.contains("не подтверждён")));
+            .any(|note| note.contains("not confirmed")));
         assert!(coverage
             .notes
             .iter()
@@ -475,16 +475,18 @@ mod tests {
     #[test]
     fn hosts_access_denied_recognizes_access_denied_and_sharing_violation() {
         for msg in [
-            "Отказано в доступе. (os error 5)",
+            "Access denied. (os error 5)",
             "Access is denied. (os error 5)",
             "Permission denied",
-            "Процесс не может получить доступ к файлу, так как этот файл занят другим процессом. (os error 32)",
+            "The process cannot access the file because the file is occupied by a different process. (os error 32)",
             "The process cannot access the file because it is being used by another process. (os error 32)",
             "ERROR_SHARING_VIOLATION: sharing violation",
         ] {
             assert!(super::is_hosts_access_denied(msg), "{msg}");
         }
-        assert!(!super::is_hosts_access_denied("No such file or directory (os error 2)"));
+        assert!(!super::is_hosts_access_denied(
+            "No such file or directory (os error 2)"
+        ));
     }
 }
 
@@ -538,7 +540,7 @@ pub(super) fn flush_dns_cache() -> Result<(), String> {
         Ok(())
     } else {
         Err(format!(
-            "Не удалось обновить кэш DNS: {}",
+            "Failed to update the DNS cache: {}",
             errors.join("; ")
         ))
     }
@@ -586,11 +588,11 @@ pub fn web_rules_status() -> Option<(bool, Option<u64>)> {
 /// A plain-language name for a Google server, for on-screen text.
 pub fn server_label(host: &str) -> &'static str {
     match host.trim_start_matches('.') {
-        provider::PRIMARY_CLOUD_CODE => "основной сервер Antigravity",
-        provider::DAILY_CLOUD_CODE => "резервный сервер Antigravity",
-        "aicode.googleapis.com" => "сервер проверки доступа",
-        "generativelanguage.googleapis.com" => "сервер Gemini",
-        _ => "сервер Google",
+        provider::PRIMARY_CLOUD_CODE => "Main Antigravity Server",
+        provider::DAILY_CLOUD_CODE => "Antigravity backup server",
+        "aicode.googleapis.com" => "server",
+        "generativelanguage.googleapis.com" => "Gemini",
+        _ => "Google server",
     }
 }
 
@@ -624,7 +626,7 @@ fn compatibility_coverage(
         .collect();
     let mut notes = Vec::new();
     if plan.policy_present {
-        notes.push("Политика DNS Windows сохранена; локальные правила NRPT не добавлялись".into());
+        notes.push("Windows DNS policy saved; no local NRPT rules added".into());
     }
     for rule in &plan.preserved {
         let label = if rule.display_name.trim().is_empty() {
@@ -645,11 +647,11 @@ fn compatibility_coverage(
             .collect();
         if !domains.is_empty() {
             notes.push(format!(
-                "Сохранён DNS {}: {} → {}",
+                "Save DNS {}: {} → {}",
                 label,
                 domains.join(", "),
                 if rule.nameservers.is_empty() {
-                    "системные DNS".into()
+                    "system DNS".into()
                 } else {
                     rule.nameservers.join(", ")
                 }
@@ -663,7 +665,7 @@ fn compatibility_coverage(
         .collect();
     if !optional.is_empty() {
         notes.push(format!(
-            "Gemini/AI Studio: используются существующие настройки для {}; обход этих доменов не подтверждён",
+            "Gemini/AI Studio: Using existing settings for {}. Bypass for these domains is not confirmed.",
             optional.join(", ")
         ));
     }
@@ -738,7 +740,7 @@ fn try_configuration_lock() -> Result<Option<ConfigurationLock>, String> {
 }
 
 fn configuration_busy() -> String {
-    "Настройки сети уже обновляются другим процессом. Повторите после завершения обновления.".into()
+    "The network settings are already updated by another process. Repeat after the update is completed.".into()
 }
 
 #[cfg(test)]
@@ -755,11 +757,11 @@ fn try_lock_configuration_file(
         .read(true)
         .write(true)
         .open(path)
-        .map_err(|e| format!("Блокировка настройки сети: {e}"))?;
+        .map_err(|e| format!("Block network settings: {e}"))?;
     match file.try_lock() {
         Ok(()) => Ok(Some(ConfigurationLock(file))),
         Err(std::fs::TryLockError::WouldBlock) => Ok(None),
-        Err(error) => Err(format!("Блокировка настройки сети: {error}")),
+        Err(error) => Err(format!("Block network settings: {error}")),
     }
 }
 
@@ -808,7 +810,7 @@ fn apply_dns_rules_with(
 ) -> Result<NetworkSetup, String> {
     use SetupProgress::{Detail, Stage, Working};
     progress(Stage(SetupStage::Connection));
-    progress(Working("проверяем настройки сети"));
+    progress(Working("check the network settings"));
     preflight()?;
     let _configuration = configuration_lock()?;
     // Reconfigure owned rules in place. Removing the working service/hosts/DNS
@@ -850,7 +852,7 @@ fn apply_dns_rules_with(
     }
     let active_listen_ip_str = active_listen_ip.to_string();
 
-    progress(Working("определяем подключение к интернету"));
+    progress(Working("Determine the Internet connection"));
     let egress = match policy {
         RoutePolicy::Physical => crate::net::egress::detect(),
         #[cfg(any(windows, target_os = "macos"))]
@@ -861,11 +863,11 @@ fn apply_dns_rules_with(
     if policy == RoutePolicy::Physical
         && (if_index == 0 || egress.as_ref().is_none_or(|e| e.gateway.is_none()))
     {
-        return Err("Не найден физический выход в интернет; проверка через VPN отменена".into());
+        return Err("No physical internet connection found; VPN check cancelled".into());
     }
 
-    progress(Detail("Подбор маршрута · проверяем DNS и TLS/HTTP"));
-    progress(Working("готовим проверку"));
+    progress(Detail("Route selection · check DNS and TLS/HTTP"));
+    progress(Working("check-in"));
     let mut update = None;
     let staged = routes::with_probe_routes(policy, |prepare_routes| {
         // DNS probes and the running relay use the same route policy.
@@ -899,7 +901,7 @@ fn apply_dns_rules_with(
         relay::save_upstream_config(&udp_ips)?;
 
         progress(Stage(SetupStage::Service));
-        progress(Working("запускаем фоновую службу"));
+        progress(Working("start up the background service"));
         let mut browser_missing = Vec::new();
         const RELAY_READY_TIMEOUT: Duration = if cfg!(target_os = "macos") {
             Duration::from_secs(10)
@@ -935,7 +937,7 @@ fn apply_dns_rules_with(
                 #[cfg(target_os = "macos")]
                 let message = {
                     let mut msg = format!(
-                        "DNS-релей не подтвердил готовность за {}с",
+                        "DNS relay not confirmed for {}",
                         RELAY_READY_TIMEOUT.as_secs()
                     );
                     if let Some(tail) = crate::system::service::read_stderr_tail(6) {
@@ -954,7 +956,7 @@ fn apply_dns_rules_with(
                 };
                 #[cfg(not(target_os = "macos"))]
                 let message = format!(
-                    "DNS-релей не подтвердил готовность за {}с",
+                    "DNS relay not confirmed for {}",
                     RELAY_READY_TIMEOUT.as_secs()
                 );
                 return Err(message);
@@ -985,7 +987,7 @@ fn apply_dns_rules_with(
                     return Err(summary.ui_conflict_message());
                 }
                 return Err(format!(
-                    "Локальный UDP-порт 53 службы ({active_listen_ip}:53) заблокирован фаерволом, антивирусом или VPN (WFP) — порт готовности 15353 отвечает, но DNS-пакеты на порт 53 не доходят"
+                    "Local UDP service port 53 ({active_listen_ip}:53) is blocked by firewall, antivirus, or VPN (WFP) – readiness port 15353 responds, but DNS packets do not reach port 53"
                 ));
             }
             let answers = relay_answers(skip_primary, |host| {
@@ -1050,7 +1052,7 @@ fn apply_dns_rules_with(
     let apply_phase: Result<ApplyOutcome, String> = (|| {
         if skip_primary {
             compatibility_notes.push(format!(
-                "{PRIMARY_CLOUD_CODE}: недоступен из этой сети, клиенты переключаются на daily"
+                "{PRIMARY_CLOUD_CODE}: Unavailable from this network, customers switch to daily"
             ));
         }
 
@@ -1061,7 +1063,7 @@ fn apply_dns_rules_with(
             .collect();
         let mut studio_subs: Vec<String> = Vec::new();
         if !udp_ips.is_empty() {
-            progress(Working("проверяем запасные серверы адресов"));
+            progress(Working("Check the backup address servers"));
             let substitutions = substitutions_by_host(
                 agent_rules
                     .iter()
@@ -1073,7 +1075,7 @@ fn apply_dns_rules_with(
                 let host = name.trim_start_matches('.');
                 *subs = substitutions[host].clone();
                 if subs.is_empty() {
-                    sub_notes.push(format!("{host}: подмена через прямой UDP не подтверждена"));
+                    sub_notes.push(format!("{host}: Direct UDP Substitution Not Confirmed"));
                 } else {
                     sub_notes.push(format!("{host}: {}", subs.join(", ")));
                 }
@@ -1087,7 +1089,7 @@ fn apply_dns_rules_with(
                 }
             }
             if studio_subs.is_empty() {
-                sub_notes.push("Studio/Gemini: подмена через прямой UDP не подтверждена".into());
+                sub_notes.push("Studio/Gemini: Direct UDP Substitution Not Confirmed".into());
             } else {
                 sub_notes.push(format!("Studio/Gemini: {}", studio_subs.join(", ")));
             }
@@ -1126,19 +1128,19 @@ fn apply_dns_rules_with(
         let relay_note = relay_error.unwrap_or_default();
         if !browser_missing.is_empty() {
             compatibility_notes.push(format!(
-                "Gemini/AI Studio: релей не вернул пригодный A-ответ для {}",
+                "Gemini/AI Studio: the relay did not return a suitable A-response for {}",
                 browser_missing.join(", ")
             ));
         }
         if !relay_ok && udp_ips.is_empty() {
             #[cfg(windows)]
             compatibility_notes.push(format!(
-                "{relay_note}. Подключение Antigravity проверяется через hosts"
+                "{relay_note}. Antigravity connection is verified via hosts"
             ));
         }
         if !relay_ok && pool.iter().any(|p| p.kind() == "doh") {
             sub_notes.push(
-                "DoH доступен при подборе IP; для текущих DNS-запросов нужна работающая служба"
+                "DoH is available for IP selection; current DNS requests require a working service."
                     .into(),
             );
         }
@@ -1212,13 +1214,13 @@ fn apply_dns_rules_with(
 
         #[cfg(target_os = "windows")]
         let (hosts_fallback, browser_dns_confirmed, hosts_write_blocked) = {
-            progress(Working("записываем настройки Windows"));
+            progress(Working("Write down the Windows settings"));
             let plan = nrpt::apply_compatible_rules(&plan, NRPT_TAG, "Antigravity DNS")?;
             nrpt_applied = true;
             followed_rules.via_relay = relay_ok;
             if let Err(error) = web_rules::save(&followed_rules) {
                 // Setup itself succeeded; only the switch on VPN changes is lost.
-                relay::log_event(&format!("Правила для смены VPN не сохранены: {error}"));
+                relay::log_event(&format!("Rules for changing VPNs are not saved: {error}"));
             }
             let latest_inventory = nrpt::inventory()?;
             // Avoid blindly restoring system DoH when active local NRPT is enabled
@@ -1236,12 +1238,13 @@ fn apply_dns_rules_with(
                 }
                 WindowsDohAction::Restore => {
                     if let Err(error) = crate::net::doh::restore_system_doh() {
-                        compatibility_notes.push(format!("Восстановление исходного DoH: {error}"));
+                        compatibility_notes
+                            .push(format!("Restoration of the original DoH: {error}"));
                     }
                 }
                 WindowsDohAction::Preserve => {
                     compatibility_notes
-                        .push("Существующие правила DNS и настройки системного DoH сохранены".into());
+                        .push("Existing DNS rules and system DoH settings saved".into());
                 }
             }
             let issues = match nrpt::ineffective_namespaces(&plan.rules) {
@@ -1251,7 +1254,7 @@ fn apply_dns_rules_with(
                     .iter()
                     .map(|(namespace, _)| nrpt::EffectiveIssue {
                         namespace: namespace.clone(),
-                        reason: format!("проверка действующей политики недоступна: {error}"),
+                        reason: format!("Checking the current policy is not available: {error}"),
                     })
                     .collect(),
             };
@@ -1262,19 +1265,19 @@ fn apply_dns_rules_with(
                 if let Some(hosts_error) = deferred_hosts_error {
                     return Err(hosts_error);
                 }
-                progress(Working("проверяем запасной список адресов"));
+                progress(Working("Check the backup address list."));
                 compatibility::verify_agent_pins(&coverage.agent_hosts, &ranked)?;
                 compatibility_notes.push(format!(
-                    "Antigravity: проверен резервный путь через hosts для {}",
+                    "Antigravity: backup path tested via hosts for {}",
                     coverage.agent_hosts.join(", ")
                 ));
             }
             let hosts_write_blocked = if let Some(hosts_error) = deferred_hosts_error {
                 relay::log_event(&format!(
-                    "Запись hosts пропущена (работает через NRPT и релей): {hosts_error}"
+                    "Hosts recording skipped (works via NRPT and relays): {hosts_error}"
                 ));
                 compatibility_notes.push(
-                    "Файл hosts защищён от записи — обход настроен через системный DNS (NRPT)"
+                    "The hosts file is protected from writing – the bypass is configured via System DNS (NRPT)"
                         .into(),
                 );
                 true
@@ -1317,43 +1320,43 @@ fn apply_dns_rules_with(
         hosts_write_blocked,
         relay_note,
     } = relay_update::finish_staging(apply_phase, || {
-            let mut rollback_errors = Vec::new();
-            if hosts_modified {
-                let restore = match prev_hosts_owned.as_deref() {
-                    Some([]) => hosts::remove_entries(),
-                    Some(prev) => hosts::write_entries(prev),
-                    None => Ok(()),
-                };
-                if let Err(err) = restore {
-                    rollback_errors.push(format!("hosts: {err}"));
-                }
-            }
-            #[cfg(windows)]
-            if doh_disabled_this_run {
-                if let Err(err) = crate::net::doh::restore_system_doh() {
-                    rollback_errors.push(format!("DoH: {err}"));
-                }
-            }
-            #[cfg(windows)]
-            if nrpt_applied && !previously_healthy {
-                if let Err(err) = nrpt::native_remove_nrpt_rules() {
-                    rollback_errors.push(format!("NRPT: {err}"));
-                }
-            }
-            if let Some(pending) = update.take() {
-                if let Err(err) = pending.rollback() {
-                    rollback_errors.push(err);
-                }
-            }
-            let _ = flush_dns_cache();
-            let result = if rollback_errors.is_empty() {
-                Ok(())
-            } else {
-                Err(rollback_errors.join("; "))
+        let mut rollback_errors = Vec::new();
+        if hosts_modified {
+            let restore = match prev_hosts_owned.as_deref() {
+                Some([]) => hosts::remove_entries(),
+                Some(prev) => hosts::write_entries(prev),
+                None => Ok(()),
             };
-            crate::diagnostics::attempt::note_staging_rollback(result.is_ok());
-            result
-        })?;
+            if let Err(err) = restore {
+                rollback_errors.push(format!("hosts: {err}"));
+            }
+        }
+        #[cfg(windows)]
+        if doh_disabled_this_run {
+            if let Err(err) = crate::net::doh::restore_system_doh() {
+                rollback_errors.push(format!("DoH: {err}"));
+            }
+        }
+        #[cfg(windows)]
+        if nrpt_applied && !previously_healthy {
+            if let Err(err) = nrpt::native_remove_nrpt_rules() {
+                rollback_errors.push(format!("NRPT: {err}"));
+            }
+        }
+        if let Some(pending) = update.take() {
+            if let Err(err) = pending.rollback() {
+                rollback_errors.push(err);
+            }
+        }
+        let _ = flush_dns_cache();
+        let result = if rollback_errors.is_empty() {
+            Ok(())
+        } else {
+            Err(rollback_errors.join("; "))
+        };
+        crate::diagnostics::attempt::note_staging_rollback(result.is_ok());
+        result
+    })?;
 
     // All steps (`hosts`, NRPT / split_dns / linux_dns, and `flush_dns_cache`) succeeded:
     // commit the staged relay update now.
@@ -1369,17 +1372,17 @@ fn apply_dns_rules_with(
 
     let mut msg = if relay_ok {
         format!(
-            "Сеть настроена (релей {}:{})",
+            "Network configured ({} relay: {})",
             active_listen_ip_str, LISTEN_PORT
         )
     } else if cfg!(target_os = "macos") {
-        "Сеть настроена (/etc/resolver, без фона)".to_string()
+        "Network configured (/etc/resolver, no background)".to_string()
     } else if cfg!(target_os = "linux") {
-        "Сеть настроена (hosts)".to_string()
+        "Network set up (hosts)".to_string()
     } else if relay_note.is_empty() {
-        "Сеть настроена".to_string()
+        "Network set up".to_string()
     } else {
-        format!("Сеть настроена; {}", relay_note)
+        format!("Network set up; {}", relay_note)
     };
     if !sub_notes.is_empty() {
         msg.push_str(" | ");
@@ -1415,10 +1418,10 @@ fn check_relay_answers(
 ) -> Result<(), String> {
     if !answers.agent_missing.is_empty() {
         if local_dns_unavailable() {
-            return Err("Локальный UDP-порт 53 недоступен даже для тестового пакета".into());
+            return Err("Local UDP port 53 is not available even for the test package.".into());
         }
         return Err(format!(
-            "Релей не вернул пригодный A-ответ для Agent ({})",
+            "Relay failed to return a suitable A-response for Agent ({})",
             answers.agent_missing.join(", ")
         ));
     }
@@ -1502,7 +1505,7 @@ pub fn apply_linux_dns_on_service_start() -> Result<(), String> {
         return Ok(());
     };
     if !wait_for_ready(Duration::from_secs(4), relay_ready) {
-        return Err("DNS-служба не подтвердила готовность; настройки DNS сохранены".into());
+        return Err("DNS service has not confirmed readiness; DNS settings are saved".into());
     }
     linux_dns::apply()
 }
@@ -1549,7 +1552,7 @@ impl Port53Preflight {
     /// Actionable Russian conflict message for local UI (includes full foreign paths
     /// and Windows service names such as `SharedAccess`/ICS; never auto-kills).
     pub fn ui_conflict_message(&self) -> String {
-        let base = "Локальный UDP-порт 53 занят другой программой (VPN, AdGuard или DNS-фильтр)";
+        let base = "Local UDP port 53 is occupied by another program (VPN, AdGuard or DNS filter)";
         let mut parts = Vec::new();
         if !self.conflicting_owners.is_empty() {
             let labels: Vec<String> = self
@@ -1563,13 +1566,13 @@ impl Port53Preflight {
         }
         if self.foreign_127_65_71_1_detected {
             parts.push(
-                "Обнаружен сторонний обход Antigravity (ответ из 127.65.71.0/24, например 127.65.71.1, на порту 53) — остановите или удалите его перед настройкой"
+                "Antigravity third-party bypass detected (response from 127.65.71.0/24, e.g. 127.65.71.1, on port 53) - stop or remove it before setting up"
                     .into(),
             );
         }
         if self.conflicting_owners.iter().any(|o| o.is_foreign_ag_dns) {
             parts.push(
-                "Запущен чужой ag_dns.exe из другой папки — остановите его вручную и повторите настройку"
+                "Launched someone else’s ag_dns.exe from another folder – stop it manually and reconfigure"
                     .into(),
             );
         }
@@ -1579,7 +1582,7 @@ impl Port53Preflight {
                 .any(|s| s.eq_ignore_ascii_case("SharedAccess"))
         }) {
             parts.push(
-                "Порт 53 занят службой Windows SharedAccess (ICS) — если общий доступ к интернету не используется, отключите службу SharedAccess в services.msc"
+                "Port 53 is occupied by Windows SharedAccess (ICS) – if Internet sharing is not in use, disable SharedAccess in services.msc"
                     .into(),
             );
         }
@@ -1597,15 +1600,13 @@ impl Port53Preflight {
             details.push(labels.join(", "));
         }
         if self.foreign_127_65_71_1_detected {
-            details.push("сторонний DNS ответил из 127.65.71.0/24 (127.65.71.1)".into());
+            details.push("Third-party DNS responded from 127.65.71.0/24 (127.65.71.1)".into());
         }
         if details.is_empty() {
-            format!(
-                "Порт 53 на {LISTEN_IP} занят — релей автоматически перенесён на {active_ip}:53"
-            )
+            format!("Port 53 on {LISTEN_IP} is busy - relay automatically moved to {active_ip}:53")
         } else {
             format!(
-                "Порт 53 на {LISTEN_IP} занят ({}) — релей автоматически перенесён на {active_ip}:53",
+                "Port 53 on {LISTEN_IP} is busy ({}) – relay automatically moved to {active_ip}:53",
                 details.join("; ")
             )
         }
@@ -1618,10 +1619,10 @@ impl Port53Preflight {
             .map(|o| o.safe_label())
             .collect();
         if labels.is_empty() {
-            format!("Порт 53 на {LISTEN_IP} занят; релей перенесён на {active_ip}:53")
+            format!("Port 53 on {LISTEN_IP} occupied; relay moved to {active_ip}:53")
         } else {
             format!(
-                "Порт 53 на {LISTEN_IP} занят ({}); релей перенесён на {active_ip}:53",
+                "Port 53 on {LISTEN_IP} is occupied ({}); relay moved to {active_ip}:53",
                 labels.join(", ")
             )
         }
@@ -1647,7 +1648,7 @@ impl Port53Preflight {
 
 #[cfg(test)]
 fn port_53_busy_message(owners: &[String]) -> String {
-    let base = "Локальный UDP-порт 53 занят другой программой (VPN, AdGuard или DNS-фильтр)";
+    let base = "Local UDP port 53 is occupied by another program (VPN, AdGuard or DNS filter)";
     if owners.is_empty() {
         base.into()
     } else {
@@ -1715,7 +1716,9 @@ fn select_preferred_own_ip(
     };
     if !has_confirmed_foreign_on(saved_ip) && is_ready(saved_ip) {
         Some(saved_ip)
-    } else if saved_ip != default_ip && !has_confirmed_foreign_on(default_ip) && is_ready(default_ip)
+    } else if saved_ip != default_ip
+        && !has_confirmed_foreign_on(default_ip)
+        && is_ready(default_ip)
     {
         Some(default_ip)
     } else {
@@ -2003,7 +2006,7 @@ mod startup_tests {
 
         // Port 53 unavailable still reports the specific local UDP-53 message.
         let err = check_relay_answers(&agent_miss, || true).unwrap_err();
-        assert!(err.contains("UDP-порт 53"), "{err}");
+        assert!(err.contains("UDP port 53"), "{err}");
     }
 
     #[test]
@@ -2021,11 +2024,12 @@ mod startup_tests {
 
         // Our relay loopback pool (127.0.0.53..=127.0.0.59), 127.0.0.1, other 127.x, and IPv6
         // must NOT be matched as 127.65.71.0/24.
-        for ip_str in relay::LOOPBACK_POOL_RANGE
-            .iter()
-            .copied()
-            .chain(["127.0.0.1", "127.65.70.1", "127.65.72.1", "45.131.64.204"])
-        {
+        for ip_str in relay::LOOPBACK_POOL_RANGE.iter().copied().chain([
+            "127.0.0.1",
+            "127.65.70.1",
+            "127.65.72.1",
+            "45.131.64.204",
+        ]) {
             let ip: IpAddr = ip_str.parse().unwrap();
             assert!(
                 !is_foreign_ag_dns_ip(ip),
@@ -2139,12 +2143,9 @@ mod startup_tests {
             path_category: "unknown",
         };
         assert_eq!(
-            select_preferred_own_ip(
-                ip,
-                ip,
-                std::slice::from_ref(&uninspectable),
-                |candidate| candidate == ip
-            ),
+            select_preferred_own_ip(ip, ip, std::slice::from_ref(&uninspectable), |candidate| {
+                candidate == ip
+            }),
             Some(ip)
         );
         // When health port is NOT ready, do not claim ownership.
@@ -2219,7 +2220,7 @@ fn remove_dns_configuration(restore_tcp: bool) -> Result<(), String> {
             errors.push(e);
         }
         if crate::net::nrpt::get_nrpt_status_info().0 != 0 {
-            errors.push("Не все правила NRPT удалены".into());
+            errors.push("Not all NRPT rules removed".into());
         }
         if let Err(e) = crate::net::nrpt::restore_foreign_nrpt_backup() {
             errors.push(e);

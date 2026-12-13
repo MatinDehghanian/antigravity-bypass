@@ -232,10 +232,12 @@ mod windows_acl {
             )
         };
         if hr < 0 {
-            return Err(format!("SHGetKnownFolderPath(ProgramData): HRESULT {hr:#x}"));
+            return Err(format!(
+                "SHGetKnownFolderPath(ProgramData): HRESULT {hr:#x}"
+            ));
         }
         if raw.is_null() {
-            return Err("SHGetKnownFolderPath(ProgramData) вернул пустой путь".into());
+            return Err("SHGetKnownFolderPath(ProgramData) returns empty path".into());
         }
         let mut len = 0usize;
         while unsafe { *raw.add(len) } != 0 {
@@ -248,7 +250,7 @@ mod windows_acl {
             CoTaskMemFree(raw.cast());
         }
         if !path.is_absolute() {
-            return Err("Путь ProgramData не является абсолютным".into());
+            return Err("The ProgramData path is not absolute.".into());
         }
         Ok(path)
     }
@@ -257,8 +259,7 @@ mod windows_acl {
         static PROGRAM_DATA: OnceLock<PathBuf> = OnceLock::new();
         PROGRAM_DATA
             .get_or_init(|| {
-                resolve_known_program_data()
-                    .unwrap_or_else(|_| PathBuf::from(r"C:\ProgramData"))
+                resolve_known_program_data().unwrap_or_else(|_| PathBuf::from(r"C:\ProgramData"))
             })
             .clone()
     }
@@ -277,7 +278,7 @@ mod windows_acl {
             || sd.is_null()
         {
             return Err(format!(
-                "Не удалось разобрать SDDL каталога службы: {}",
+                "Failed to disassemble the SDDL service directory: {}",
                 std::io::Error::last_os_error()
             ));
         }
@@ -290,12 +291,12 @@ mod windows_acl {
         let mut defaulted: i32 = 0;
         if unsafe { GetSecurityDescriptorDacl(sd, &mut present, &mut dacl, &mut defaulted) } == 0 {
             return Err(format!(
-                "Не удалось извлечь DACL из SDDL: {}",
+                "Unable to remove DACL from SDDL: {}",
                 std::io::Error::last_os_error()
             ));
         }
         if present == 0 || dacl.is_null() {
-            return Err("В защищённом SDDL отсутствует DACL".into());
+            return Err("There is no DACL in the protected SDDL".into());
         }
         Ok(dacl)
     }
@@ -317,14 +318,14 @@ mod windows_acl {
                     || meta.file_type().is_symlink()
                 {
                     return Err(format!(
-                        "Путь службы {} является символической ссылкой или junction (reparse point); операция отменена",
+                        "The {} service path is a symbolic reference or junction (reparse point); the operation is cancelled.",
                         path.display()
                     ));
                 }
                 Ok(())
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(format!("Проверка пути службы {}: {e}", path.display())),
+            Err(e) => Err(format!("Service path check at {}: {e}", path.display())),
         }
     }
 
@@ -335,20 +336,23 @@ mod windows_acl {
                     || meta.file_type().is_symlink()
                 {
                     return Err(format!(
-                        "Каталог службы {} является символической ссылкой или junction (reparse point); установка отменена",
+                        "{} service directory is a symbolic reference or junction (reparse point); installation cancelled",
                         path.display()
                     ));
                 }
                 if !meta.is_dir() {
                     return Err(format!(
-                        "Путь каталога службы {} не является каталогом",
+                        "The {} service directory path is not a directory",
                         path.display()
                     ));
                 }
                 Ok(true)
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
-            Err(e) => Err(format!("Проверка каталога службы {}: {e}", path.display())),
+            Err(e) => Err(format!(
+                "Could not check the service directory {}: {e}",
+                path.display()
+            )),
         }
     }
 
@@ -379,7 +383,7 @@ mod windows_acl {
                         if let Some(parent) = dir.parent() {
                             fs::create_dir_all(parent).map_err(|e| {
                                 format!(
-                                    "Не удалось создать родительский каталог службы {}: {e}",
+                                    "Failed to create a parent directory service {}: {e}",
                                     parent.display()
                                 )
                             })?;
@@ -389,7 +393,7 @@ mod windows_acl {
                             let err2 = std::io::Error::last_os_error();
                             if err2.raw_os_error().map(|c| c as u32) != Some(ERROR_ALREADY_EXISTS) {
                                 return Err(format!(
-                                    "Не удалось создать директорию службы {}: {err2}",
+                                    "Failed to create a service directory {} {err2}",
                                     dir.display()
                                 ));
                             }
@@ -397,7 +401,7 @@ mod windows_acl {
                     }
                     _ => {
                         return Err(format!(
-                            "Не удалось создать директорию службы {}: {err}",
+                            "Failed to create a service directory {} {err}",
                             dir.display()
                         ));
                     }
@@ -419,7 +423,7 @@ mod windows_acl {
         };
         if raw.is_null() || raw == INVALID_HANDLE_VALUE {
             return Err(format!(
-                "Не удалось открыть каталог службы {} для проверки прав: {}",
+                "Failed to open the {} service directory: {}",
                 dir.display(),
                 std::io::Error::last_os_error()
             ));
@@ -429,20 +433,20 @@ mod windows_acl {
         let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
         if unsafe { GetFileInformationByHandle(handle.0, &mut info) } == 0 {
             return Err(format!(
-                "Не удалось проверить атрибуты каталога службы {}: {}",
+                "Failed to verify the attributes of the service directory {}: {}",
                 dir.display(),
                 std::io::Error::last_os_error()
             ));
         }
         if (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 {
             return Err(format!(
-                "Каталог службы {} является ссылкой или junction (reparse point); установка отменена",
+                "{} service directory is a reference or junction (reparse point); installation is cancelled",
                 dir.display()
             ));
         }
         if (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0 {
             return Err(format!(
-                "Путь каталога службы {} не является каталогом",
+                "The {} service directory path is not a directory",
                 dir.display()
             ));
         }
@@ -464,13 +468,13 @@ mod windows_acl {
         let _owner_sd_guard = LocalMem(owner_sd);
         if owner_code != ERROR_SUCCESS {
             return Err(format!(
-                "Не удалось проверить владельца каталога службы {}: код {owner_code}",
+                "Failed to verify the owner of the service directory {}: code {owner_code}",
                 dir.display()
             ));
         }
         if !is_trusted_owner_sid(owner_sid) {
             return Err(format!(
-                "Каталог службы {} принадлежит не Администраторам/SYSTEM (возможна подмена). Удалите каталог вручную от имени администратора и повторите настройку.",
+                "The {} service directory does not belong to/SYSTEM Administrators (possible spoofing) Delete the directory manually on behalf of the administrator and reconfigure.",
                 dir.display()
             ));
         }
@@ -488,7 +492,7 @@ mod windows_acl {
         };
         if acl_code != ERROR_SUCCESS {
             return Err(format!(
-                "Не удалось применить защищённый ACL на каталог службы {}: код {acl_code}",
+                "Failed to apply a protected ACL to the service directory {} (code {acl_code})",
                 dir.display()
             ));
         }
@@ -505,10 +509,7 @@ fn classify_launchd_query(success: bool, code: Option<i32>, stderr: &str) -> Res
     if code == Some(113) || stderr.contains("Could not find service") {
         return Ok(false);
     }
-    Err(format!(
-        "Проверка launchd (код {code:?}): {}",
-        stderr.trim()
-    ))
+    Err(format!("launchd check (code {code:?}): {}", stderr.trim()))
 }
 
 #[cfg(target_os = "macos")]
@@ -577,11 +578,11 @@ fn unload_mac_job() -> Result<(), String> {
     }
     if !output.status.success() {
         return Err(format!(
-            "Не выгрузить DNS-службу: {}",
+            "Do not unload the DNS service: {}",
             String::from_utf8_lossy(&output.stderr).trim()
         ));
     }
-    Err("DNS-служба ещё зарегистрирована в launchd; повторите отключение".into())
+    Err("DNS service is still registered in launchd; repeat disabling".into())
 }
 
 #[cfg(test)]
@@ -645,7 +646,7 @@ mod launchd_tests {
         // A failed launchd query is not a reason to keep waiting.
         let mut slept = Duration::ZERO;
         let error = wait_for_launchd_unload(
-            || Err("Проверка launchd (код Some(1)): denied".to_string()),
+            || Err("launchd check (code Some(1)): denied".to_string()),
             |d| slept += d,
             budget,
             poll,
@@ -673,7 +674,7 @@ mod launchd_tests {
         )
         .unwrap();
         assert_eq!(logs.len(), 1, "{logs:?}");
-        assert!(logs[0].contains("(после bootstrap): timed out"), "{logs:?}");
+        assert!(logs[0].contains("(after bootstrap): timed out"), "{logs:?}");
 
         let mut logs: Vec<String> = Vec::new();
         load_mac_job_with(
@@ -692,7 +693,8 @@ mod launchd_tests {
         )
         .unwrap();
         assert!(
-            logs.iter().any(|l| l.contains("(после load -w): timed out")),
+            logs.iter()
+                .any(|l| l.contains("(after load -w): timed out")),
             "{logs:?}"
         );
     }
@@ -794,11 +796,7 @@ mod launchd_tests {
         assert_eq!(read_log_tail_from_path(&log, 10, 1024), None);
         assert_eq!(read_log_tail_from_path(&log, 0, 1024), None);
 
-        fs::write(
-            &log,
-            b"line 1\n\nline 2\nline 3\n  line 4  \nline 5\n",
-        )
-        .unwrap();
+        fs::write(&log, b"line 1\n\nline 2\nline 3\n  line 4  \nline 5\n").unwrap();
         assert_eq!(
             read_log_tail_from_path(&log, 3, 1024).as_deref(),
             Some("line 3\nline 4\nline 5")
@@ -914,8 +912,8 @@ mod windows_tests {
     #[test]
     fn trusted_owner_sid_accepts_only_system_and_administrators() {
         use windows_sys::Win32::Security::{
-            CreateWellKnownSid, WinBuiltinAdministratorsSid, WinBuiltinUsersSid,
-            WinLocalSystemSid, WinWorldSid,
+            CreateWellKnownSid, WinBuiltinAdministratorsSid, WinBuiltinUsersSid, WinLocalSystemSid,
+            WinWorldSid,
         };
         assert!(!windows_acl::is_trusted_owner_sid(std::ptr::null_mut()));
         for (sid_type, expected) in [
@@ -950,7 +948,9 @@ mod windows_tests {
         let target = temp.path().join("real-target");
         fs::create_dir(&target).unwrap();
         assert!(windows_acl::reject_reparse_point_or_non_dir(&target).unwrap());
-        assert!(!windows_acl::reject_reparse_point_or_non_dir(&temp.path().join("absent")).unwrap());
+        assert!(
+            !windows_acl::reject_reparse_point_or_non_dir(&temp.path().join("absent")).unwrap()
+        );
 
         let regular_file = temp.path().join("not-a-dir");
         fs::write(&regular_file, b"x").unwrap();
@@ -968,7 +968,10 @@ mod windows_tests {
         assert!(out.status.success(), "mklink /J failed: {out:?}");
 
         let err = windows_acl::reject_reparse_point_or_non_dir(&junction).unwrap_err();
-        assert!(err.contains("reparse point") || err.contains("junction"), "{err}");
+        assert!(
+            err.contains("reparse point") || err.contains("junction"),
+            "{err}"
+        );
         let err2 = windows_acl::ensure_hardened_install_dir(&junction).unwrap_err();
         assert!(
             err2.contains("reparse point") || err2.contains("junction"),
@@ -1070,7 +1073,7 @@ fn xml_text(value: &str) -> String {
 fn registered_response(output: std::process::Output) -> Result<bool, String> {
     if !output.status.success() {
         return Err(format!(
-            "Не удалось проверить задачу DNS-службы: {}",
+            "Failed to verify DNS service task: {}",
             String::from_utf8_lossy(&output.stderr).trim()
         ));
     }
@@ -1132,7 +1135,7 @@ pub fn registered_state() -> Result<bool, String> {
         }
         registered_response(
             crate::system::command::output("schtasks", ["/Query", "/FO", "CSV", "/NH"])
-                .map_err(|e| format!("Проверка задачи DNS-службы: {e}"))?,
+                .map_err(|e| format!("Testing the DNS Service Task: {e}"))?,
         )
     }
     #[cfg(target_os = "macos")]
@@ -1153,7 +1156,7 @@ pub fn running_state() -> Result<bool, String> {
     #[cfg(windows)]
     {
         crate::system::process::image_running_at(EXE_NAME, &installed_exe())
-            .map_err(|e| format!("Проверка процесса DNS-службы: {e}"))
+            .map_err(|e| format!("Testing the DNS Service Process: {e}"))
     }
     #[cfg(target_os = "linux")]
     return linux_worker_pids().map(|pids| !pids.is_empty());
@@ -1164,12 +1167,12 @@ pub fn running_state() -> Result<bool, String> {
         #[cfg(not(target_os = "macos"))]
         let args = vec![EXE_NAME.to_string()];
         let out = crate::system::command::output("pgrep", &args)
-            .map_err(|e| format!("Проверка процесса DNS-службы: {e}"))?;
+            .map_err(|e| format!("Testing the DNS Service Process: {e}"))?;
         match out.status.code() {
             Some(0) => Ok(true),
             Some(1) => Ok(false),
             _ => Err(format!(
-                "Не удалось проверить процесс DNS-службы: {}",
+                "Failed to verify DNS service process: {}",
                 String::from_utf8_lossy(&out.stderr).trim()
             )),
         }
@@ -1202,7 +1205,9 @@ fn linux_worker_pids() -> Result<Vec<i32>, String> {
             .is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied)
             && stat.contains(&format!("({EXE_NAME}) "))
         {
-            return Err("Не удалось проверить процесс DNS-службы; запустите проверку с правами администратора".into());
+            return Err(
+                "Failed to verify DNS service process; run Administrator rights check".into(),
+            );
         }
         if executable.is_ok_and(|path| {
             path == installed_exe()
@@ -1357,7 +1362,10 @@ fn windows_task_xml_is_current(existing_xml: Option<&str>, dst: &Path) -> bool {
     let lower = xml.to_ascii_lowercase();
     let expected_path = xml_text(&dst.to_string_lossy()).to_ascii_lowercase();
     lower.contains(&expected_path)
-        && lower.contains(&format!("<arguments>{}</arguments>", FORWARDER_FLAG.to_ascii_lowercase()))
+        && lower.contains(&format!(
+            "<arguments>{}</arguments>",
+            FORWARDER_FLAG.to_ascii_lowercase()
+        ))
         && lower.contains("<interval>pt5m</interval>")
         && lower.contains("<priority>5</priority>")
         && lower.contains("<restartonfailure>")
@@ -1366,7 +1374,8 @@ fn windows_task_xml_is_current(existing_xml: Option<&str>, dst: &Path) -> bool {
 
 #[cfg(windows)]
 fn query_windows_task_xml_raw() -> Option<Vec<u8>> {
-    let out = crate::system::command::output("schtasks", ["/Query", "/TN", TASK_NAME, "/XML"]).ok()?;
+    let out =
+        crate::system::command::output("schtasks", ["/Query", "/TN", TASK_NAME, "/XML"]).ok()?;
     (out.status.success() && !out.stdout.is_empty()).then_some(out.stdout)
 }
 
@@ -1387,7 +1396,7 @@ fn import_windows_task_xml_bytes(dir: &Path, raw_bytes: &[u8]) -> Result<(), Str
         .prefix("task-")
         .suffix(".xml")
         .tempfile_in(dir)
-        .map_err(|e| format!("Не удалось создать XML задачи: {e}"))?;
+        .map_err(|e| format!("Failed to create XML problems: {e}"))?;
     temp.write_all(raw_bytes).map_err(|e| e.to_string())?;
     temp.as_file().sync_all().map_err(|e| e.to_string())?;
     let temp_path = temp.into_temp_path();
@@ -1404,12 +1413,12 @@ fn import_windows_task_xml_bytes(dir: &Path, raw_bytes: &[u8]) -> Result<(), Str
             "/F",
         ],
     )
-    .map_err(|e| format!("Не удалось запустить schtasks /Create: {e}"))?;
+    .map_err(|e| format!("Could not run schtasks /Create: {e}"))?;
     drop(temp_path);
 
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
-        return Err(format!("schtasks /Create завершился ошибкой: {err}"));
+        return Err(format!("Schtasks /Create ended in error: {err}"));
     }
     Ok(())
 }
@@ -1464,13 +1473,13 @@ fn write_macos_plist(content: &[u8]) -> Result<(), String> {
     use std::os::fd::AsRawFd;
     use std::os::unix::fs::PermissionsExt;
     crate::system::fs_utils::robust_write_file(Path::new(LAUNCHD_PLIST), content)
-        .map_err(|e| format!("Не удалось записать plist демона: {e}"))?;
+        .map_err(|e| format!("Failed to record demon plist: {e}"))?;
     fs::set_permissions(LAUNCHD_PLIST, fs::Permissions::from_mode(0o644))
         .map_err(|e| e.to_string())?;
     let file = File::open(LAUNCHD_PLIST).map_err(|e| e.to_string())?;
     if unsafe { libc::fchown(file.as_raw_fd(), 0, 0) } != 0 {
         return Err(format!(
-            "Владелец plist: {}",
+            "Owner of plist: {}",
             std::io::Error::last_os_error()
         ));
     }
@@ -1503,7 +1512,7 @@ fn prepare_service_binary(src: &Path, dst: &Path) -> Result<tempfile::TempPath, 
     let prepare = || -> std::io::Result<tempfile::TempPath> {
         let mut source = File::open(src)?;
         let parent = dst.parent().ok_or_else(|| {
-            std::io::Error::new(std::io::ErrorKind::InvalidInput, "Нет каталога службы")
+            std::io::Error::new(std::io::ErrorKind::InvalidInput, "No service directory.")
         })?;
         let mut staged = tempfile::Builder::new()
             .prefix("ag_dns-update-")
@@ -1519,7 +1528,7 @@ fn prepare_service_binary(src: &Path, dst: &Path) -> Result<tempfile::TempPath, 
         staged.as_file().sync_all()?;
         Ok(staged.into_temp_path())
     };
-    prepare().map_err(|e| format!("Не удалось подготовить обновление DNS-службы: {e}"))
+    prepare().map_err(|e| format!("Failed to update DNS service: {e}"))
 }
 
 fn finish_prepared_service_binary(staged: &Path) -> Result<(), String> {
@@ -1529,7 +1538,7 @@ fn finish_prepared_service_binary(staged: &Path) -> Result<(), String> {
         .write(true)
         .open(staged)
         .and_then(|file| file.sync_all())
-        .map_err(|e| format!("Не удалось сохранить обновление DNS-службы: {e}"))
+        .map_err(|e| format!("Failed to save DNS service update: {e}"))
 }
 
 #[cfg(test)]
@@ -1657,7 +1666,7 @@ impl RelayBackup {
         let binary = match fs::read(installed_exe()) {
             Ok(bytes) => Some(bytes),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound && !running => None,
-            Err(error) => return Err(format!("Не удалось сохранить бинарник DNS-службы: {error}")),
+            Err(error) => return Err(format!("Failed to save DNS service binary: {error}")),
         };
         #[cfg(windows)]
         let task_xml = if registered {
@@ -1669,7 +1678,7 @@ impl RelayBackup {
         let plist = if registered {
             match fs::read(LAUNCHD_PLIST) {
                 Ok(bytes) => Some(bytes),
-                Err(_) => return Err("Не найден plist работающей DNS-службы".into()),
+                Err(_) => return Err("Not found plist of a working DNS service".into()),
             }
         } else {
             None
@@ -1753,7 +1762,7 @@ impl RelayBackup {
                 std::time::Duration::from_secs(4),
                 crate::net::relay_ready,
             ) {
-                return Err("Прежняя DNS-служба не подтвердила готовность после запуска".into());
+                return Err("Previous DNS service did not confirm readiness after launch".into());
             }
         }
         Ok(())
@@ -1774,14 +1783,14 @@ fn restore_relay_binary(dst: &Path, original: Option<&[u8]>) -> Result<(), Strin
             }
             staged
                 .persist(dst)
-                .map_err(|e| format!("Не удалось вернуть бинарник DNS-службы: {e}"))?;
+                .map_err(|e| format!("DNS service binary failed to return: {e}"))?;
         }
         None => match fs::remove_file(dst) {
             Ok(()) => {}
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => {
                 return Err(format!(
-                    "Не удалось убрать новый бинарник DNS-службы: {error}"
+                    "Failed to remove the new DNS service binary: {error}"
                 ))
             }
         },
@@ -1830,8 +1839,14 @@ fn registration_refresh_triggers_on_binary_change_or_stale_definition() {
     for u in current.encode_utf16() {
         utf16.extend_from_slice(&u.to_le_bytes());
     }
-    assert_eq!(decode_task_xml_bytes(&utf16).as_deref(), Some(current.as_str()));
-    assert_eq!(decode_task_xml_bytes(current.as_bytes()).as_deref(), Some(current.as_str()));
+    assert_eq!(
+        decode_task_xml_bytes(&utf16).as_deref(),
+        Some(current.as_str())
+    );
+    assert_eq!(
+        decode_task_xml_bytes(current.as_bytes()).as_deref(),
+        Some(current.as_str())
+    );
 
     let plist = macos_launchd_plist(
         Path::new("/Library/Application Support/AntigravityBypassRussia/ag_dns"),
@@ -1895,7 +1910,7 @@ pub fn enable(reuse_registration: bool, replacement_attempted: &mut bool) -> Res
     #[cfg(not(windows))]
     fs::create_dir_all(&dir).map_err(|e| {
         format!(
-            "Не удалось создать директорию службы {}: {}",
+            "Failed to create a service directory {} {}",
             dir.display(),
             e
         )
@@ -1909,7 +1924,7 @@ pub fn enable(reuse_registration: bool, replacement_attempted: &mut bool) -> Res
     #[cfg(windows)]
     let maintenance = Maintenance::begin();
     let src = std::env::current_exe()
-        .map_err(|e| format!("Не удалось определить путь к текущему exe: {}", e))?;
+        .map_err(|e| format!("Unable to identify path to current exe: {}", e))?;
     let dst = installed_exe();
 
     // On macOS the installed copy is re-signed: compare with the recorded source.
@@ -1956,7 +1971,7 @@ pub fn enable(reuse_registration: bool, replacement_attempted: &mut bool) -> Res
 
         copy_res.map_err(|e| {
             format!(
-                "Не удалось заменить бинарник службы ({} -> {}): {}",
+                "Failed to replace the service binary ({} -> {}): {}",
                 src.display(),
                 dst.display(),
                 e
@@ -1966,9 +1981,7 @@ pub fn enable(reuse_registration: bool, replacement_attempted: &mut bool) -> Res
         // and the dashboard shows no version warning: not a setup failure.
         #[cfg(target_os = "macos")]
         if let Err(error) = record_installed_source(&dst, &src) {
-            crate::net::relay::log_event(&format!(
-                "Не удалось записать версию DNS-службы: {error}"
-            ));
+            crate::net::relay::log_event(&format!("Unable to record DNS service version: {error}"));
         }
     }
 
@@ -1996,10 +2009,10 @@ pub fn enable(reuse_registration: bool, replacement_attempted: &mut bool) -> Res
 
         drop(maintenance);
         let started = crate::system::command::output("schtasks", ["/Run", "/TN", TASK_NAME])
-            .map_err(|e| format!("Запуск DNS-службы: {e}"))?;
+            .map_err(|e| format!("Starting a DNS service: {e}"))?;
         if !started.status.success() {
             return Err(format!(
-                "Не запустить DNS-службу ({}): {} {}",
+                "Do not run a DNS service ({}): {}  {}",
                 started.status,
                 String::from_utf8_lossy(&started.stderr).trim(),
                 String::from_utf8_lossy(&started.stdout).trim()
@@ -2084,13 +2097,13 @@ where
                     let detail = kout.stderr.trim();
                     if !detail.is_empty() {
                         log(&format!(
-                            "launchctl kickstart -k {target} (после bootstrap): {detail}"
+                            "launchctl kickstart -k {target} (after bootstrap): {detail}"
                         ));
                     }
                 }
                 Err(err) => {
                     log(&format!(
-                        "launchctl kickstart -k {target} (после bootstrap): {err}"
+                        "launchctl kickstart -k {target} (after bootstrap): {err}"
                     ));
                 }
                 _ => {}
@@ -2104,19 +2117,19 @@ where
         log(&format!("launchctl bootstrap system: {bootstrap_err}"));
     }
 
-    let fallback = run(&["load", "-w", LAUNCHD_PLIST])
-        .map_err(|e| format!("launchctl load failed: {e}"))?;
+    let fallback =
+        run(&["load", "-w", LAUNCHD_PLIST]).map_err(|e| format!("launchctl load failed: {e}"))?;
     if fallback.success {
         match run(&["kickstart", "-k", &target]) {
             Ok(kout) if !kout.success && !kout.stderr.trim().is_empty() => {
                 log(&format!(
-                    "launchctl kickstart -k {target} (после load -w): {}",
+                    "launchctl kickstart -k {target} (after load -w): {}",
                     kout.stderr.trim()
                 ));
             }
             Err(err) => {
                 log(&format!(
-                    "launchctl kickstart -k {target} (после load -w): {err}"
+                    "launchctl kickstart -k {target} (after load -w): {err}"
                 ));
             }
             _ => {}
@@ -2135,10 +2148,10 @@ where
             detail.push_str(&format!("load -w: {fb_err}"));
         }
         if detail.is_empty() {
-            Err("Не удалось загрузить LaunchDaemon через launchctl".into())
+            Err("Unable to download LaunchDaemon via launchctl".into())
         } else {
             Err(format!(
-                "Не удалось загрузить LaunchDaemon через launchctl ({detail})"
+                "Unable to download LaunchDaemon via launchctl ({detail})"
             ))
         }
     }
@@ -2184,7 +2197,7 @@ fn linux_spawn_worker() -> Result<(), String> {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
     while running_state()? {
         if std::time::Instant::now() >= deadline {
-            return Err("Прежний DNS-процесс ещё работает; повторный запуск отменён".into());
+            return Err("Previous DNS process is still running; restart cancelled".into());
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
@@ -2195,9 +2208,9 @@ fn linux_spawn_worker() -> Result<(), String> {
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn()
-        .map_err(|e| format!("Запуск DNS-службы: {e}"))?;
+        .map_err(|e| format!("Starting a DNS service: {e}"))?;
     if !crate::net::wait_for_ready(std::time::Duration::from_secs(4), crate::net::relay_ready) {
-        return Err("DNS-служба Linux не подтвердила готовность; DNS не переключён".into());
+        return Err("Linux DNS Service Not Confirmed Ready; DNS Not Switched".into());
     }
     Ok(())
 }
@@ -2214,14 +2227,14 @@ fn stop_windows_worker() -> Result<(), String> {
         }
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
-    Err("Прежняя DNS-служба ещё работает; повторный запуск отменён".into())
+    Err("Previous DNS service still operational; relaunch cancelled".into())
 }
 
 pub fn start() -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
         let out = crate::system::command::output("schtasks", ["/Run", "/TN", TASK_NAME])
-            .map_err(|e| format!("Ошибка запуска службы: {}", e))?;
+            .map_err(|e| format!("Service Launch Error: {}", e))?;
         if out.status.success() {
             for _ in 0..10 {
                 std::thread::sleep(std::time::Duration::from_millis(50));
@@ -2230,12 +2243,12 @@ pub fn start() -> Result<(), String> {
                 }
             }
         }
-        Err("Служба не перешла в состояние выполнения".to_string())
+        Err("The service has not moved to a state of execution".to_string())
     }
     #[cfg(target_os = "macos")]
     {
         let out = crate::system::command::output("launchctl", ["start", LAUNCHD_LABEL])
-            .map_err(|e| format!("Ошибка launchctl: {}", e))?;
+            .map_err(|e| format!("Launchctl error: {}", e))?;
         if out.status.success() {
             Ok(())
         } else {
@@ -2267,7 +2280,7 @@ pub fn disable() -> Result<(), String> {
     {
         unload_mac_job()?;
         if Path::new(LAUNCHD_PLIST).exists() {
-            fs::remove_file(LAUNCHD_PLIST).map_err(|e| format!("Удаление plist: {e}"))?;
+            fs::remove_file(LAUNCHD_PLIST).map_err(|e| format!("Deletion of plist: {e}"))?;
         }
     }
     #[cfg(all(unix, not(target_os = "macos")))]
@@ -2294,14 +2307,16 @@ pub fn disable() -> Result<(), String> {
     }
     if running_state()? || registered_state()? {
         return Err(
-            "Служба ещё активна; восстановление сетевых файлов отменено до её остановки".into(),
+            "The service is still active; network file recovery is canceled before it stops."
+                .into(),
         );
     }
 
     // Keep state/backups until their owners have verified restoration. Never delete this tree.
     let installed = installed_exe();
     if std::env::current_exe().ok().as_ref() != Some(&installed) && installed.exists() {
-        fs::remove_file(&installed).map_err(|e| format!("Не удалить бинарник службы: {e}"))?;
+        fs::remove_file(&installed)
+            .map_err(|e| format!("Do not delete the service binary: {e}"))?;
     }
     Ok(())
 }

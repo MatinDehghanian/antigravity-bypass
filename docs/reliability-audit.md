@@ -1,125 +1,110 @@
-# Аудит надёжности обхода
+# Bypass reliability audit
 
-Дата: 2026-09-14. База: `37ac22c` после интеграции PR #3.
-Исходный отчёт: https://github.com/vezlin1/antigravity-bypass-russia/issues/4.
+Date: 2026-09-14 Base: `37ac22c` after PR integration #3. Source report:
+https://github.com/vezlin1/antigravity-bypass-russia/issues/4.
 
-Это исторический аудит версии 2.2.0. В подготовке 2.4.0 наблюдение за журналами
-пассивное: фонового переключения IP и автоматического удаления hosts нет.
-Системный DNS lookup в диагностике ограничен сроком ожидания результата, без
-ожидания завершения зависшего рабочего потока. Актуальное поведение описано в
-[network-providers.md](network-providers.md); порядок выпуска — в
-[release-process.md](release-process.md).
+This is a historical audit of version 2.2.0. In the preparation of 2.4.0, the observation of logs is
+passive: there is no background switching of IP and automatic deletion of hosts. System DNS lookup in
+diagnostics is limited to a waiting period for the result, without waiting for the completion of the
+suspended workflow. Current behavior is described in [network-providers.md](network-providers.md); the
+release order is in [release-process.md](release-process.md).
 
-## Что проверялось
+## What's been tested
 
-Прослежены пути запуска CLI и меню, поиска установок и бинарных профилей,
-проверки открытых файлов, резервирования и отката, настройки endpoint,
-DNS/DoH, hosts, NRPT и macOS resolver, определения интерфейса, установки
-службы, фонового ранжирования, наблюдения за логами и диагностики.
-Проверены существующие тесты и сценарии сборки/упаковки.
+Tracked the ways to run CLI and menus, search for installations and binary profiles, check open files,
+backup and rollback, endpoint, DNS/DoH settings, hosts, NRPT and macOS resolver, interface definition,
+service installation, background ranking, log surveillance and diagnostics. Existing tests and
+build/packaging scenarios are tested.
 
-TLS/HTTP-проверка подтверждает достижимость сервера, а не доступность модели
-для аккаунта. `HEAD /` без авторизации может штатно вернуть 401/403/404.
-Такой результат нельзя превращать в обещание успешной генерации. Это также
-не основание автоматически исключать все маршруты с HTTP 4xx.
+TLS/HTTP validation confirms the server's reachability, not the availability of the model for the account.
+`HEAD /` without authorization can normally return 401/403/404. This result cannot be turned into a
+promise of successful generation. It is also not a reason to automatically exclude all routes with HTTP
+4xx.
 
-## Исправленные сценарии
+## Corrected scenarios
 
-| Сценарий | Ранее | После изменения |
+| Script | Previously | After the change |
 |---|---|---|
-| Региональный отказ при адресе в hosts | Нет недавнего DNS-запроса, IP не исключается | Учитывается фактически установленный собственный hosts-блок |
-| Явно указанный remote IP в логе | Требовался DNS-запрос за две минуты | Достаточно однозначного известного маршрута для указанного хоста |
-| Долгое соединение или перезапуск службы | Терялась связь с активным IP | Установленные адреса сохраняются и сверяются с hosts |
-| Поздняя ошибка старого соединения | Риск обвинить новый маршрут при упрощённом переключении | История смены адреса и защита от серии повторов сохраняются |
-| Все альтернативы временно недоступны | Подтверждённо отказавший IP оставался закреплённым | Регионально исключённые pins снимаются; просто временно недоступные сохраняются |
-| Неудачный повторный выбор | Ревизия ошибки считалась обработанной до успеха | Необработанный отказ остаётся поводом для следующей попытки |
-| Смена интерфейса/шлюза | Использовался сохранённый интерфейс, старые /32 конфликтовали | Интерфейс перепроверяется; перемещаются только точно записанные собственные маршруты |
-| Повторная настройка без доступных кандидатов | Сначала удалялась рабочая конфигурация | Рабочая конфигурация не удаляется перед поиском замены |
-| Настройка одновременно с фоновым ранжированием | Записи hosts и маршрутов могли пересекаться | Общая блокировка исключает одновременную запись; DNS-запросы продолжают обслуживаться |
-| Служба не запустилась, включён прямой резервный DNS | Меню показывало полный успех | Показывается частичная настройка без автоматического переключения |
-| Диагностика после регионального отказа | Зелёная доступность и общий код успеха | Отказ модели выводится по журналам клиента в строке «Модель». С 3.0.0 таблица маршрутов удалена: в неё никто не писал, и пункт [5] показывал устаревшие отказы |
-| Медленно поступающий HTTP-ответ | Диагностика могла продлеваться с каждым байтом | Общий срок TCP/TLS/HTTP-проверки |
-| DNS не нашёл пригодного ответа | Клиент ждал тайм-аут | Возвращается SERVFAIL |
-| Несколько DNS-запросов на macOS | Один медленный запрос задерживал остальные | Четыре рабочих потока, как на Windows |
-| Изменённый пользователем resolver | Повторная настройка могла перезаписать его | Сверка с журналом и отказ от перезаписи |
-| Неверный адрес в последнем resolver-правиле | Предыдущие правила успевали записаться | Все адреса проверяются до записи |
+| Regional refusal at the address in hosts | No recent DNS query, IP not excluded | Takes into account the actual installed own hosts-block |
+| Explicitly specified remote IP in the log | A DNS request was required in two minutes | A sufficiently well-known route for the specified host |
+| Long connection or service restart | Lost communication with active IP | Addresses are saved and checked with hosts. |
+| Late Error of Old Connection | Risk of blaming new route for simplified switching | The history of the change of address and protection from a series of repetitions are preserved |
+| All alternatives are temporarily unavailable | Confirmed failure of IP remained fixed | Regionally excluded pins are removed; just temporarily inaccessible pins are retained |
+| Unsuccessful re-choice | Error revision was considered to have been handled to success | Untreated failure remains the reason for the next attempt |
+| Interface/gateway change | Used saved interface, old /32 conflicted | Interface rechecks; only accurately recorded own routes move |
+| Reconfiguring without available candidates | First, the working configuration was removed. | The operating configuration is not removed before searching for a replacement |
+| Setting up at the same time as background ranking | Hosts and route records may overlap | General blocking excludes simultaneous recording; DNS requests continue to be serviced |
+| The service has not started, direct backup DNS is enabled. | The menu was a complete success. | Shows partial setup without automatic switching |
+| Diagnosis after regional refusal | Green Accessibility and Common Success Code | Model failure is displayed in the client's logs in the "Model" line. From 3.0.0, the route table is deleted: no one wrote to it, and paragraph [5] showed outdated failures. |
+| Slowly incoming HTTP response | Diagnosis could be extended with each byte | Total TCP/TLS/HTTP verification period |
+| DNS did not find a suitable answer. | The client waited for a time-out | SERVFAIL is coming back. |
+| Several DNS queries on macOS | One slow request delayed the rest. | Four working threads, like on Windows |
+| User-modified resolver | The reset could have overwritten it. | Reconciliation with the journal and refusal to rewrite |
+| Incorrect address in the last solver rule | The previous rules were signed up. | All addresses are checked prior to recording |
 
-## Автоматические проверки
+## Automatic checks
 
-Основная команда: `cargo test --locked --bin antigravity-bypass-russia`.
-Она запускает изолированные тесты, не включает обход на тестирующей машине.
-Старые интеграционные сценарии, которые могут менять ОС, не запускаются
-с `--ignored` для проверки этой задачи.
+The main command: `cargo test --locked --bin antigravity-bypass-russia`. It runs isolated tests, doesn't
+involve bypassing on the test machine. Old integration scenarios that can change the OS don't run with
+`--ignored` to test this problem.
 
-Новые регрессии проверяют путь «новая строка лога → установленный IP →
-региональное исключение → выбор альтернативы», миграцию состояния старой
-версии, ограничение размера таблицы, неоднозначные/неизвестные адреса,
-смену pins и сети, защиту чужих маршрутов и изменений файлов.
+The new regressions check the path “new log string → installed IP → regional exception → alternative
+choice”, migration of the state of the old version, table size limitation, ambiguous / unknown addresses,
+change of pins and networks, protection of other people’s routes and file changes.
 
-Проверки launchers: `python tests/verify_wrappers.py` и
-`python tests/verify_macos_bundle.py`. Они используют временные файлы и
-тестовый executable. Workflow `Regression checks` запускает проверки на
-Windows x64, macOS ARM64 и macOS Intel для PR и веток `main`/`fix/**`.
-Успех этих проверок не является проверкой генерации в аккаунте Google.
+Launchers checks: `python tests/verify_wrappers.py` and `python tests/verify_macos_bundle.py`. They use
+temporary files and test executable. Workflow `Regression checks` runs checks on Windows x64, macOS ARM64
+and macOS Intel for PR and `main` / `fix/**` branches. The success of these checks is not a generation
+test in a Google account.
 
-Первый прогон ветки: [GitHub Actions, 4800238](https://github.com/vezlin1/antigravity-bypass-russia/actions/runs/34853376101)
-— успешно на всех трёх платформах. Результат для актуального коммита нужно
-сверять в workflow, включая повторный прогон после добавления блокировки.
+First run of the branch: [GitHub Actions,
+4800238](https://github.com/vezlin1/antigravity-bypass-russia/actions/runs/34853376101) - successfully on
+all three platforms. The result for the current commit must be verified in workflow, including rerun after
+adding the lock.
 
-## Что ещё требуется для подтверждения Issue #4
+## What else is required to confirm Issue #4?
 
-1. Точная версия Antigravity, обходчика и macOS; локальная работа или Remote SSH.
-2. Точная ошибка с несколькими соседними строками, временем и путём журнала.
-   Токены, текст запросов и данные аккаунта для этого не нужны.
-3. Сохранить отчёт пунктом **7. Сохранить диагностику** или командой
-   `report [каталог]`. Он содержит время событий, ранжирование и установленные
-   адреса, результаты сетевых проверок, версии/архитектуры и состояние патчей.
-   Отчёт показывает, найдены ли поддерживаемые журналы языкового сервера.
-   Исходные журналы, полную конфигурацию и пользовательские пути прикладывать
-   не требуется: отчёт экспортирует только разрешённые технические поля.
-4. На Mac: запрос к Gemini до/после смены маршрута; затем Claude/GPT,
-   перезапуск Antigravity и компьютера, смена Wi-Fi, повторная настройка и откат.
-5. Перед релизом: проверка на реальных версиях `agy` и language server,
-   включая запуск после подписи. Синтетический Mach-O не заменяет её.
+1. Precise version of Antigravity, Rover and macOS; Local Work or Remote SSH.
+2. Accurate error with several adjacent rows, time and log path, tokens, query text and account data are
+   not needed for this.
+3. Save the report with **7.Preserve diagnosis** or the `report [catalogue]` command. It contains event
+   times, rankings and assigned addresses, network checks, versions/architectures, and patch status. The
+   report shows whether supported language server logs are found. Source logs, full configuration, and
+   user paths are not required: the report exports only the permitted technical fields.
+4. On Mac: request Gemini before/after routing; then Claude/GPT, restart Antigravity and computer, change
+   Wi-Fi, reconfigure and roll back.
+5. Before release: validation on real versions of `agy` and language server, including post-signature
+   launch. Synthetic Mach-O does not replace it.
 
-## Ограничения и оставшиеся риски
+## Limitations and remaining risks
 
-- Нет подтверждения, что IP провайдера действительно заблокирован Google.
-  Нет реального аккаунта/Mac автора для воспроизведения его ошибки.
-- Без хоста в строке ошибки нельзя безопасно определить виновный маршрут.
-  Такой отказ регистрируется и запускает повторный поиск, но не приводит
-  к произвольному исключению адресов всех моделей.
-- Поддерживаемые имена файлов и фраза ошибки ограничены в `log_monitor.rs`.
-  Новые форматы логов требуют реального примера и отдельной регрессии.
-- Ошибка привязана к паре хост/IP, а не к конкретной модели или аккаунту.
-  Региональные ограничения аккаунта и внутреннего backend Google не
-  устраняются доказанно заменой DNS.
-- Открытое соединение может продолжать использовать старый IP после
-  обновления DNS/hosts. Программа не разрывает пользовательские сессии:
-  для проверки результата может потребоваться перезапуск приложения.
-- Если нет пригодных внешних прокси, локальный код не создаёт новый выход
-  в поддерживаемом регионе. Нужен доступный провайдер или иной выход.
-- Изменение нескольких настроек ОС не является одной атомарной транзакцией.
-  Защищены ранний сбой поиска и проверяемые пользовательские изменения;
-  отказ записи посередине применения требует диагностики/повторной попытки.
-- Общая блокировка координирует процессы новой версии. Обновление со старой
-  установленной службы, которая ещё не знает эту блокировку, нужно отдельно
-  проверить в сценарии обновления перед релизом.
-- Сетевой DNS-релей не переносит локальные настройки на Remote SSH-хост.
-  Переключение между native/daily endpoint на уже работающем приложении
-  также не гарантируется одной заменой IP.
-- Системный DNS lookup в диагностике зависит от тайм-аутов ОС; ограничение
-  TCP/TLS/HTTP не превращает его в управляемую асинхронную операцию.
+- There is no confirmation that the IP provider is indeed blocked by Google.There is no real account/Mac
+  of the author to reproduce his error.
+- Without the host in the error bar, you can't safely determine the culprit's route, and this failure logs
+  in and triggers a re-search, but it doesn't result in the arbitrary exclusion of all models' addresses.
+- Supported filenames and error phrases are limited in `log_monitor.rs`. New log formats require
+  real-world example and separate regression.
+- The error is linked to a host/IP pair, not a specific model or account. Regional account and internal
+  Google backend restrictions are not eliminated by a proven DNS replacement.
+- An open connection can continue to use the old IP after the DNS/hosts update.The program does not break
+  user sessions: it may be necessary to restart the application to verify the result.
+- If there are no suitable external proxies, the local code does not create a new output in the supported
+  region; you need an accessible provider or other output.
+- Changing multiple OS settings is not a single atomic transaction; early search failure and verifiable
+  user changes are protected; failure to write mid-use requires diagnosis/retry.
+- General locking coordinates the processes of the new version. Update from the old installed service,
+  which does not yet know this lock, should be separately checked in the update scenario before release.
+- Network DNS relays do not transfer local settings to the Remote SSH host. Switching between native/daily
+  endpoint on an already running application is also not guaranteed by one IP replacement.
+- System DNS lookup in diagnostics depends on OS timeouts; TCP/TLS/HTTP restriction does not turn it into
+  a controlled asynchronous operation.
 
-Критерий готовности релиза: зелёные платформенные проверки плюс реальный
-прогон на Mac. Issue следует закрывать после подтверждения автором, а не
-после одной успешной TLS-проверки.
+Release Readiness Criterion: Green platform checks plus a real run on a Mac. Issue should be closed after
+confirmation by the author, not after one successful TLS test.
 
-В версии `2.2.0` добавлена локальная диагностика для разбора таких отказов.
-Блокировка настройки явно освобождается при завершении операции: на Unix
-одного закрытия файла недостаточно, если параллельный запуск процесса временно
-сохранил копию дескриптора. Регрессия удерживает такую копию и проверяет,
-что следующая операция может сразу получить блокировку.
-Проверка `verify_release.py` дополнительно запускает сохранение отчёта настоящим
-собранным executable на каждой платформе. Ошибки сети допустимы для сохранения
-отчёта; успех этой проверки подтверждает работу экспорта, а не генерации модели.
+The `2.2.0` version adds local diagnostics to sort out these failures. The setting lock is explicitly
+released at the end of the operation: on Unix, closing a file is not enough if running the process in
+parallel temporarily saved a copy of the descriptor. Regression holds the copy and checks that the next
+operation can immediately get blocked. `verify_release.py` check additionally starts saving the report to
+the present executable collected on each platform. Network errors are acceptable for saving the report;
+the success of this check confirms the work of the export, not the generation of the model.

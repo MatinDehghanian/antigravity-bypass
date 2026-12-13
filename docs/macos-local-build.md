@@ -1,72 +1,62 @@
-# macOS: запуск текущих исправлений
+# Build and run from source on macOS
 
-Скрипт `unlock_and_restore.sh` в локальном пакете с исходниками содержит
-снимок кода на момент сборки пакета, включая исправления входа CLI и отката после обновления.
-При первом запуске он собирает движок на вашем Mac. Поддерживаются Apple Silicon
-и Intel. Это локальная сборка.
+The source bundle includes `unlock_and_restore.sh` and a snapshot of the source at the time the bundle was built. It includes the CLI sign-in and post-update rollback fixes. The first run builds the executable on your Mac. Apple Silicon and Intel are supported.
 
-Готовый `.sh` из релиза содержит оба нативных движка и запускается без Rust и
-Xcode. Инструменты ниже нужны для пакета с исходниками или самостоятельной сборки.
+The prebuilt release script bundles native executables for both architectures and runs without Rust or Xcode. Use the instructions below for a source bundle or local build.
 
-## Один раз установите инструменты для сборки
+## Install the build tools
 
-Откройте **Терминал** и выполните:
+Open Terminal and install the Xcode command line tools.
 
 ```bash
 xcode-select --install
 ```
 
-Дождитесь окончания установки в появившемся окне. Если инструменты уже
-установлены, переходите дальше. [Инструкция Apple](https://developer.apple.com/documentation/xcode/installing-the-command-line-tools/).
+Wait for the installation to finish. If you already have the tools, proceed to Rust. [Apple installation guide](https://developer.apple.com/documentation/xcode/installing-the-command-line-tools/)
 
-Установите Rust стандартным способом:
+Install Rust with rustup.
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 ```
 
-Выберите стандартную установку, затем откройте новое окно Терминала или выполните:
+Choose the default installation, then open a new Terminal window or run these commands.
 
 ```bash
 source "$HOME/.cargo/env"
 cargo --version
 ```
 
-[Инструкция Rust](https://doc.rust-lang.org/book/ch01-01-installation.html).
-Для первого запуска нужен интернет: Cargo загрузит зависимости из Cargo.lock.
+Cargo downloads the dependencies pinned in `Cargo.lock` on the first run, which requires an internet connection. [Rust installation guide](https://doc.rust-lang.org/book/ch01-01-installation.html)
 
-## Запуск
+## Run the tool
 
-Скопируйте `unlock_and_restore.sh` на Mac. Если файл находится в «Загрузках»:
+Copy `unlock_and_restore.sh` to your Mac. If you saved it in Downloads, run these commands.
 
 ```bash
 cd "$HOME/Downloads"
 bash ./unlock_and_restore.sh
 ```
 
-Запускайте **без sudo**. Движок запросит пароль администратора перед операциями,
-которым нужны права. Символы пароля в Терминале не отображаются.
+Run the script as your regular user. It prompts for your administrator password before operations that require elevated privileges. Terminal hides the password as you type.
 
-Первый запуск собирает программу; дождитесь меню. Последующие запуски используют
-проверенную копию из `~/Library/Caches/antigravity-bypass-russia/source-builds/`.
-Завершите обновление и закройте IDE, CLI и языковой сервер перед изменением файлов.
+The first run builds the executable and opens the menu. Later runs reuse a verified executable from `~/Library/Caches/antigravity-bypass-russia/source-builds/`. Finish updating Antigravity and close the IDE, CLI, and language server before changing files.
 
-Для полного включения обхода можно выбрать соответствующий пункт меню или запустить:
+Select **[1] Enable bypass** or run the following command.
 
 ```bash
 bash ./unlock_and_restore.sh unlock
 ```
 
-Для снятия обхода:
+Use the following command to undo the changes.
 
 ```bash
 bash ./unlock_and_restore.sh rollback
 ```
 
-Откат сохраняет установленную версию приложения. Если backup повреждён либо
-сигнатура версии неизвестна, утилита сохранит файл и сообщит причину отказа.
+Rollback preserves the installed application version. If the backup is corrupted or the version signature is unknown, the tool preserves the file and reports why rollback stopped.
 
-## Проверка и диагностика
+## Verify the setup
 
 ```bash
 bash ./unlock_and_restore.sh status
@@ -74,14 +64,8 @@ bash ./unlock_and_restore.sh diagnostics
 bash ./unlock_and_restore.sh report "$HOME/Desktop"
 ```
 
-Последняя команда сохраняет диагностический JSON на Рабочем столе. Проверки
-без входа в аккаунт не подтверждают доступ к модели; после применения отдельно
-проверьте вход в CLI и обычную работу IDE.
+The last command saves the JSON diagnostic report to your Desktop. To confirm model access, sign in through the CLI and send a request from the IDE after enabling the bypass.
 
-Если Cargo не найден, повторите `source "$HOME/.cargo/env"`. Если Rust устарел,
-выполните `rustup update stable` и повторите запуск. При ошибке компиляции
-сохраните текст ошибки из Терминала; повторный запуск не применяет патч, пока
-сборка не завершится успешно.
+If Cargo is missing from your PATH, run `source "$HOME/.cargo/env"` again. If Rust is outdated, run `rustup update stable` and retry. For a build failure, save the Terminal error output. The wrapper only applies the patch after a successful build.
 
-Скрипт и включённые исходники проверены локально на Windows. Нативное исполнение
-новых проверок macOS, включая права и codesign, здесь ещё не подтверждено.
+The source bundle and script were checked locally on Windows. The new macOS permission and `codesign` checks still require native verification.

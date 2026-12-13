@@ -2,7 +2,7 @@
 use std::{io, path::PathBuf, process::Output};
 
 pub fn executable() -> io::Result<PathBuf> {
-    super::command::executable("powershell").map_err(|error| io::Error::new(error.kind(), format!("Windows PowerShell недоступен: {error}. Проверьте наличие и доступность этого компонента Windows.")))
+    super::command::executable("powershell").map_err(|error| io::Error::new(error.kind(), format!("Windows PowerShell is not available: {error}. Check for availability and availability of this Windows component.")))
 }
 
 #[cfg(test)]
@@ -52,7 +52,7 @@ mod tests {
 
         for mode in ["empty", "unset", "shadow"] {
             let directory = tempfile::Builder::new()
-                .prefix("powershell путь ")
+                .prefix("powershell ")
                 .tempdir()
                 .unwrap();
             if mode == "shadow" {

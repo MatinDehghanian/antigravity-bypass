@@ -201,18 +201,17 @@ fn probe_foreign_rules_with(
     }
 
     let probe_ref = &probe;
-    let liveness: std::collections::HashMap<std::net::IpAddr, bool> =
-        std::thread::scope(|scope| {
-            let handles: Vec<_> = unique_ips
-                .iter()
-                .copied()
-                .map(|ip| (ip, scope.spawn(move || probe_ref(ip))))
-                .collect();
-            handles
-                .into_iter()
-                .map(|(ip, handle)| (ip, handle.join().unwrap_or(false)))
-                .collect()
-        });
+    let liveness: std::collections::HashMap<std::net::IpAddr, bool> = std::thread::scope(|scope| {
+        let handles: Vec<_> = unique_ips
+            .iter()
+            .copied()
+            .map(|ip| (ip, scope.spawn(move || probe_ref(ip))))
+            .collect();
+        handles
+            .into_iter()
+            .map(|(ip, handle)| (ip, handle.join().unwrap_or(false)))
+            .collect()
+    });
 
     overlapping
         .into_iter()
@@ -339,7 +338,7 @@ pub fn backup_and_disable_foreign_nrpt_ids(
                 })
                 .collect();
             crate::net::relay::log_event(&format!(
-                "Временно отключены нерабочие сторонние правила NRPT (сохранена резервная копия для отката): {}",
+                "Temporarily disabled third-party NRPT rules (retained backup for rollback): {}",
                 names.join(", ")
             ));
         }
@@ -364,7 +363,7 @@ pub fn restore_foreign_nrpt_backup() -> Result<usize, String> {
         )?;
         if restored > 0 {
             crate::net::relay::log_event(&format!(
-                "Восстановлены ранее отключённые сторонние правила NRPT ({restored})"
+                "Restored previously disabled third-party NRPT rules ({restored})"
             ));
         }
         Ok(restored)
@@ -609,12 +608,12 @@ try {{
             $names -contains $rule.Namespace
         }})
         $reason = $null
-        if($matching.Count -eq 0) {{ $reason = 'отсутствует в эффективной политике' }}
-        elseif($matching.Count -ne 1) {{ $reason = 'несколько правил в эффективной политике' }}
+        if($matching.Count -eq 0) {{ $reason = 'absent in effective policy' }}
+        elseif($matching.Count -ne 1) {{ $reason = 'multiple rules of effective policy' }}
         else {{
             $wanted = @(Normalize-NrptServers @($rule.Servers))
             $found = @(Normalize-NrptServers @($matching[0].NameServers))
-            if(($wanted -join ';') -ne ($found -join ';')) {{ $reason = 'используются другие DNS-серверы' }}
+            if((($wanted -join ';') -ne ($found -join ';'))) {{ $reason = 'other DNS servers are used' }}
         }}
         if($reason) {{ [pscustomobject]@{{ namespace=[string]$rule.Namespace; reason=$reason }} }}
     }})
@@ -637,7 +636,7 @@ pub fn ineffective_namespaces(rules: &[(String, String)]) -> Result<Vec<Effectiv
             .map_err(|error| error.to_string())?;
         if !out.status.success() {
             return Err(format!(
-                "Не удалось проверить эффективную NRPT: {}",
+                "Failed to verify effective NRPT: {}",
                 String::from_utf8_lossy(&out.stderr).trim()
             ));
         }
@@ -652,10 +651,10 @@ pub fn ineffective_namespaces(rules: &[(String, String)]) -> Result<Vec<Effectiv
 
 #[cfg(windows)]
 fn parse_effective_output(bytes: &[u8]) -> Result<Vec<EffectiveIssue>, String> {
-    let text =
-        std::str::from_utf8(bytes).map_err(|error| format!("Ответ NRPT не в UTF-8: {error}"))?;
+    let text = std::str::from_utf8(bytes)
+        .map_err(|error| format!("NRPT response not in UTF-8: {error}"))?;
     serde_json::from_str(text.trim_start_matches('\u{feff}').trim())
-        .map_err(|error| format!("Не удалось прочитать эффективную NRPT: {error}"))
+        .map_err(|error| format!("I couldn't read an effective NRPT: {error}"))
 }
 
 #[cfg(windows)]
@@ -757,7 +756,7 @@ mod registry {
             match code {
                 0 => Ok(Some(Self(key))),
                 NOT_FOUND => Ok(None),
-                _ => Err(format!("NRPT: не удалось открыть {path} (код {code})")),
+                _ => Err(format!("NRPT: failed to open {path} (code {code})")),
             }
         }
         fn create(root: usize, path: &str) -> Result<Self, String> {
@@ -776,7 +775,7 @@ mod registry {
                 )
             };
             if code != 0 {
-                return Err(format!("NRPT: не удалось создать {path} (код {code})"));
+                return Err(format!("NRPT: failed to create {path} (code {code})"));
             }
             Ok(Self(key))
         }
@@ -798,11 +797,11 @@ mod registry {
                 return Ok(None);
             }
             if code != 0 && code != MORE_DATA {
-                return Err(format!("NRPT: чтение {name} (код {code})"));
+                return Err(format!("NRPT: reading {name} (code {code})"));
             }
             for _ in 0..4 {
                 if len > 1024 * 1024 {
-                    return Err(format!("NRPT: слишком большое значение {name}"));
+                    return Err(format!("NRPT: {name} is too large."));
                 }
                 let mut bytes = vec![0u8; len as usize];
                 let mut actual_len = len;
@@ -821,22 +820,22 @@ mod registry {
                     continue;
                 }
                 if code != 0 {
-                    return Err(format!("NRPT: чтение {name} изменилось (код {code})"));
+                    return Err(format!("NRPT: {name} reading changed (code {code})"));
                 }
                 bytes.truncate(actual_len as usize);
                 return Ok(Some((kind, bytes)));
             }
-            Err(format!("NRPT: {name} изменяется другой программой"))
+            Err(format!("NRPT: {name} is changed by another program"))
         }
         fn strings(&self, name: &str, multi_allowed: bool) -> Result<Vec<String>, String> {
             let Some((kind, bytes)) = self.value(name)? else {
                 return Ok(Vec::new());
             };
             if kind != REG_SZ && !(multi_allowed && kind == REG_MULTI_SZ) {
-                return Err(format!("NRPT: неверный тип {name}: {kind}"));
+                return Err(format!("NRPT: Wrong Type of {name}: {kind}"));
             }
             if bytes.len() % 2 != 0 {
-                return Err(format!("NRPT: повреждено значение {name}"));
+                return Err(format!("NRPT: damaged value of {name}"));
             }
             let units: Vec<u16> = bytes
                 .chunks_exact(2)
@@ -848,7 +847,7 @@ mod registry {
                     continue;
                 }
                 let text = String::from_utf16(part)
-                    .map_err(|_| format!("NRPT: неверный UTF-16 в {name}"))?;
+                    .map_err(|_| format!("NRPT: False UTF-16 in {name}"))?;
                 result.push(text);
                 if kind == REG_SZ {
                     break;
@@ -887,12 +886,12 @@ mod registry {
                         0 => {
                             break Some(
                                 String::from_utf16(&units[..len as usize])
-                                    .map_err(|_| "NRPT: неверное имя ключа")?,
+                                    .map_err(|_| "NRPT: The Wrong Key Name")?,
                             )
                         }
                         NO_MORE_ITEMS => break None,
                         MORE_DATA if capacity < 65536 => capacity *= 2,
-                        _ => return Err(format!("NRPT: перечисление правил (код {code})")),
+                        _ => return Err(format!("NRPT: enumeration of rules (code {code})")),
                     }
                 };
                 let Some(name) = name else {
@@ -917,7 +916,7 @@ mod registry {
             if code == 0 {
                 Ok(())
             } else {
-                Err(format!("NRPT: запись {name} (код {code})"))
+                Err(format!("NRPT: {name} record (code {code})"))
             }
         }
         fn set_string(&self, name: &str, value: &str) -> Result<(), String> {
@@ -950,7 +949,7 @@ mod registry {
             if code == 0 || code == NOT_FOUND {
                 Ok(())
             } else {
-                Err(format!("NRPT: удаление правила {name} (код {code})"))
+                Err(format!("NRPT: Deletion of the {name} rule (code {code})"))
             }
         }
         fn enum_all_values(&self) -> Result<Vec<SavedRegistryValue>, String> {
@@ -980,7 +979,7 @@ mod registry {
                     match code {
                         0 => {
                             let name = String::from_utf16(&name_buf[..name_len as usize])
-                                .map_err(|_| "NRPT: неверное имя параметра реестра")?;
+                                .map_err(|_| "NRPT: Wrong Registry Parameter Name")?;
                             data_buf.truncate(data_len as usize);
                             break Some(SavedRegistryValue {
                                 name,
@@ -995,10 +994,14 @@ mod registry {
                             } else if name_cap < 32768 {
                                 name_cap *= 2;
                             } else {
-                                return Err("NRPT: слишком большой параметр реестра".into());
+                                return Err("NRPT: Registry parameter too large".into());
                             }
                         }
-                        _ => return Err(format!("NRPT: чтение параметров правила (код {code})")),
+                        _ => {
+                            return Err(format!(
+                                "NRPT: reading the parameters of the rule (code {code})"
+                            ))
+                        }
                     }
                 };
                 let Some(val) = next else {
@@ -1040,7 +1043,7 @@ mod registry {
     }
     fn read_rule(parent: &Key, id: &str) -> Result<Rule, String> {
         let key = Key::open(parent.0, id, KEY_READ)?
-            .ok_or_else(|| format!("NRPT: правило {id} изменилось во время чтения"))?;
+            .ok_or_else(|| format!("NRPT: {id} rule changed during reading"))?;
         let mut rule = Rule {
             id: id.to_string(),
             namespaces: key.strings("Name", true)?,
@@ -1059,7 +1062,9 @@ mod registry {
             .map(str::to_string)
             .collect();
         if !rule.owned() && rule.namespaces.iter().all(|s| norm_ns(s).is_empty()) {
-            return Err(format!("NRPT: у чужого правила {id} не прочитан namespace"));
+            return Err(format!(
+                "Next articleNRPT: someone else’s rule {id} is not read namespace"
+            ));
         }
         Ok(rule)
     }
@@ -1108,7 +1113,7 @@ mod registry {
         for (name, servers) in rules {
             let name = norm_ns(name);
             if name.is_empty() || name.contains('\0') || !names.insert(name.clone()) {
-                return Err(format!("NRPT: неверный или повторяющийся namespace {name}"));
+                return Err(format!("NRPT: Wrong or Repetitive Namespace {name}"));
             }
             let parts: Vec<_> = servers
                 .split([';', ','])
@@ -1120,7 +1125,7 @@ mod registry {
                     .iter()
                     .any(|server| server.parse::<std::net::IpAddr>().is_err())
             {
-                return Err(format!("NRPT: неверные DNS-серверы для {name}"));
+                return Err(format!("NRPT: Incorrect DNS servers for {name}"));
             }
         }
         Ok(())
@@ -1131,7 +1136,7 @@ mod registry {
         }
         if !read_rule(parent, id)?.owned() {
             return Err(format!(
-                "NRPT: правило {id} изменилось другой программой; оно сохранено"
+                "NRPT: the {id} rule has been changed by another program; it is saved"
             ));
         }
         parent.delete(id)?;
@@ -1146,7 +1151,7 @@ mod registry {
         display_prefix: &str,
     ) -> Result<CompatibilityPlan, String> {
         if tag.is_empty() || !tag.contains(NRPT_TAG) {
-            return Err("NRPT: отсутствует метка владельца".into());
+            return Err("NRPT: There is no owner tag".into());
         }
         let current = inventory_at(root, local_path, policy_path)?;
         let applied = current.plan(requested);
@@ -1172,7 +1177,7 @@ mod registry {
             let id = desired_key(&namespace);
             if Key::open(parent.0, &id, KEY_READ)?.is_some() && !read_rule(&parent, &id)?.owned() {
                 return Err(format!(
-                    "NRPT: имя {id} занято чужим правилом; оно сохранено"
+                    "NRPT: the name {id} is occupied by someone else's rule; it is saved"
                 ));
             }
             let key = Key::create(parent.0, &id)?;
@@ -1260,12 +1265,12 @@ mod registry {
         // Merge with any existing backup and flush to disk BEFORE deleting any key.
         let mut backup = match std::fs::read(backup_path) {
             Ok(bytes) => serde_json::from_slice::<ForeignNrptBackup>(&bytes)
-                .map_err(|e| format!("Повреждён backup сторонних NRPT: {e}"))?,
+                .map_err(|e| format!("Damaged backup of third-party NRPT: {e}"))?,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => ForeignNrptBackup {
                 schema: 1,
                 rules: Vec::new(),
             },
-            Err(e) => return Err(format!("Чтение backup сторонних NRPT: {e}")),
+            Err(e) => return Err(format!("Reading backup of third-party NRPT: {e}")),
         };
         backup.schema = 1;
         for item in &to_disable {
@@ -1281,7 +1286,9 @@ mod registry {
 
         let mut disabled = Vec::with_capacity(to_disable.len());
         for item in to_disable {
-            if Key::open(parent.0, &item.id, KEY_READ)?.is_some() && !read_rule(&parent, &item.id)?.owned() {
+            if Key::open(parent.0, &item.id, KEY_READ)?.is_some()
+                && !read_rule(&parent, &item.id)?.owned()
+            {
                 parent.delete(&item.id)?;
                 disabled.push(item.rule);
             }
@@ -1297,10 +1304,10 @@ mod registry {
         let bytes = match std::fs::read(backup_path) {
             Ok(bytes) => bytes,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(0),
-            Err(e) => return Err(format!("Чтение backup сторонних NRPT: {e}")),
+            Err(e) => return Err(format!("Reading backup of third-party NRPT: {e}")),
         };
         let backup: ForeignNrptBackup = serde_json::from_slice(&bytes)
-            .map_err(|e| format!("Повреждён backup сторонних NRPT: {e}"))?;
+            .map_err(|e| format!("Damaged backup of third-party NRPT: {e}"))?;
         let parent = Key::create(root, local_path)?;
         let mut restored = 0usize;
         for saved in backup.rules {
@@ -1320,7 +1327,7 @@ mod registry {
         match std::fs::remove_file(backup_path) {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => return Err(format!("Удаление backup сторонних NRPT: {e}")),
+            Err(e) => return Err(format!("Removing the backup of third-party NRPT: {e}")),
         }
         Ok(restored)
     }
@@ -1563,14 +1570,21 @@ mod registry {
                 "111.88.96.50;111.88.96.51;2a00:ab00:1233:26::50",
                 "Dead third-party SmartDNS",
             );
-            fixture.add("{owned-rule}", &["aicode.googleapis.com"], "127.0.0.53", NRPT_TAG);
+            fixture.add(
+                "{owned-rule}",
+                &["aicode.googleapis.com"],
+                "127.0.0.53",
+                NRPT_TAG,
+            );
             let parent = Key::open(HKCU, &fixture.local, KEY_READ | KEY_WRITE)
                 .unwrap()
                 .unwrap();
             let dead_key = Key::open(parent.0, "{dead-smartdns}", KEY_READ | KEY_WRITE)
                 .unwrap()
                 .unwrap();
-            dead_key.set("Version", REG_DWORD, &2u32.to_le_bytes()).unwrap();
+            dead_key
+                .set("Version", REG_DWORD, &2u32.to_le_bytes())
+                .unwrap();
             dead_key
                 .set("ExtraBlob", 3, &[0xDE, 0xAD, 0xBE, 0xEF])
                 .unwrap();
@@ -1661,8 +1675,14 @@ mod tests {
     #[test]
     fn suffix_and_wildcard_foreign_namespaces_cover_matching_domains_without_false_positives() {
         // Suffix `.googleapis.com` covers exact/suffix subdomains at label boundaries only.
-        assert!(namespace_covers(".googleapis.com", "daily-cloudcode-pa.googleapis.com"));
-        assert!(namespace_covers(".googleapis.com", ".generativelanguage.googleapis.com"));
+        assert!(namespace_covers(
+            ".googleapis.com",
+            "daily-cloudcode-pa.googleapis.com"
+        ));
+        assert!(namespace_covers(
+            ".googleapis.com",
+            ".generativelanguage.googleapis.com"
+        ));
         assert!(namespace_covers(".googleapis.com", "googleapis.com"));
         assert!(!namespace_covers(".googleapis.com", "notgoogleapis.com"));
         assert!(!namespace_covers(".googleapis.com", "gemini.google.com"));
@@ -1687,8 +1707,14 @@ mod tests {
             policy_present: false,
         };
         let plan = inv.plan(&[
-            ("daily-cloudcode-pa.googleapis.com".into(), "127.0.0.53".into()),
-            (".generativelanguage.googleapis.com".into(), "127.0.0.53".into()),
+            (
+                "daily-cloudcode-pa.googleapis.com".into(),
+                "127.0.0.53".into(),
+            ),
+            (
+                ".generativelanguage.googleapis.com".into(),
+                "127.0.0.53".into(),
+            ),
             ("gemini.google.com".into(), "127.0.0.53".into()),
         ]);
         assert_eq!(
@@ -1698,7 +1724,10 @@ mod tests {
                 ".generativelanguage.googleapis.com"
             ]
         );
-        assert_eq!(plan.rules, vec![("gemini.google.com".into(), "127.0.0.53".into())]);
+        assert_eq!(
+            plan.rules,
+            vec![("gemini.google.com".into(), "127.0.0.53".into())]
+        );
         assert_eq!(plan.preserved.len(), 1);
 
         // Root `.` wildcard blocks all requested rules and preserves the foreign rule.
@@ -1772,7 +1801,10 @@ mod tests {
             .contains(&"gemini.google.com".to_string()));
 
         // Partial reachability (1 alive + 1 dead) is still alive, NOT dead.
-        let corp = results.iter().find(|r| r.rule.id == "{alive-corp}").unwrap();
+        let corp = results
+            .iter()
+            .find(|r| r.rule.id == "{alive-corp}")
+            .unwrap();
         assert!(!corp.is_dead);
         assert_eq!(corp.alive_servers, vec!["192.0.2.53"]);
         assert_eq!(corp.dead_servers, vec!["192.0.2.54"]);
@@ -1889,16 +1921,18 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec!["two.test", ".one.test", "missing.test"]
         );
-        assert!(issues[1].reason.contains("несколько"));
-        assert!(issues[2].reason.contains("отсутствует"));
+        assert!(issues[1].reason.contains("multiple"));
+        assert!(issues[2].reason.contains("absent"));
     }
     #[cfg(windows)]
     #[test]
     fn effective_policy_query_failure_is_an_error_with_utf8_message() {
         let expected = vec![("example.test".into(), "127.0.0.53".into())];
-        assert!(mock_effective(&expected, "throw 'Ошибка проверки сети'")
-            .unwrap_err()
-            .contains("Ошибка проверки сети"));
+        assert!(
+            mock_effective(&expected, "throw 'Network verification error'")
+                .unwrap_err()
+                .contains("Network verification error")
+        );
         assert_eq!(mock_effective(&expected, "return @()").unwrap().len(), 1);
         assert!(parse_effective_output(b"not json").is_err());
     }

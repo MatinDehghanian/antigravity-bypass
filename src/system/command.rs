@@ -26,7 +26,7 @@ fn windows_directory() -> io::Result<PathBuf> {
         if length > 32768 {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                "Некорректный системный путь Windows",
+                "The Incorrect Windows System Path",
             ));
         }
         buffer.resize(length as usize, 0);
@@ -46,7 +46,7 @@ pub fn executable(program: &str) -> io::Result<PathBuf> {
             _ => {
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidInput,
-                    "Неизвестная системная команда",
+                    "Unknown Systems Command",
                 ))
             }
         });
@@ -54,15 +54,12 @@ pub fn executable(program: &str) -> io::Result<PathBuf> {
             Ok(metadata) if metadata.is_file() => Ok(path),
             Ok(_) => Err(io::Error::new(
                 io::ErrorKind::NotFound,
-                format!(
-                    "Системная команда {program}: {} не является файлом",
-                    path.display()
-                ),
+                format!("System command {program}: {} is not a file", path.display()),
             )),
             Err(error) => Err(io::Error::new(
                 error.kind(),
                 format!(
-                    "Системная команда {program} недоступна по пути {}: {error}",
+                    "{program} system command unavailable at {}: {error}",
                     path.display()
                 ),
             )),
@@ -97,7 +94,7 @@ pub fn executable(program: &str) -> io::Result<PathBuf> {
             _ => {
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidInput,
-                    "Неизвестная системная команда",
+                    "Unknown Systems Command",
                 ))
             }
         };
@@ -111,7 +108,7 @@ pub fn executable(program: &str) -> io::Result<PathBuf> {
         }
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
-            format!("Системная команда {program} недоступна в системных путях"),
+            format!("{program} system command not available in system paths"),
         ));
     }
 }
@@ -154,7 +151,7 @@ fn capture(command: &mut Command, budget: Duration) -> io::Result<Output> {
         if stdout.metadata()?.len() > OUTPUT_LIMIT || stderr.metadata()?.len() > OUTPUT_LIMIT {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                "Системная команда вернула слишком большой ответ",
+                "The system team returned too big a response.",
             ));
         }
         if let Some(status) = child.0.try_wait()? {
@@ -164,7 +161,7 @@ fn capture(command: &mut Command, budget: Duration) -> io::Result<Output> {
             return Err(io::Error::new(
                 io::ErrorKind::TimedOut,
                 format!(
-                    "Системная команда {} не завершилась за {} с",
+                    "The {} system command did not finish with {} .",
                     command.get_program().to_string_lossy(),
                     budget.as_secs_f32()
                 ),
@@ -195,7 +192,7 @@ fn capture(command: &mut Command, budget: Duration) -> io::Result<Output> {
         if bytes.len() as u64 > OUTPUT_LIMIT {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                "Слишком большой ответ системной команды",
+                "Too big a response from the system team",
             ));
         }
         Ok(bytes)
@@ -336,7 +333,7 @@ mod tests {
     fn system_utilities_work_without_path_and_ignore_local_namesakes() {
         for shadow in [false, true] {
             let directory = tempfile::Builder::new()
-                .prefix("system command путь ")
+                .prefix("system command ")
                 .tempdir()
                 .unwrap();
             for name in [

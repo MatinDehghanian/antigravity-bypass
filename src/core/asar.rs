@@ -23,20 +23,20 @@ fn layout(prefix: &[u8], length: usize) -> Result<(usize, usize), String> {
         Ok(u32::from_le_bytes(
             prefix
                 .get(offset..offset + 4)
-                .ok_or("Короткий ASAR")?
+                .ok_or("Short ASAR")?
                 .try_into()
                 .unwrap(),
         ))
     };
     if read_u32(0)? != 4 {
-        return Err("Некорректный ASAR".into());
+        return Err("Incorrect ASAR".into());
     }
     let payload = (read_u32(4)? as usize)
         .checked_add(8)
         .ok_or("ASAR overflow")?;
     let json_len = read_u32(12)? as usize;
     if json_len > 32 * 1024 * 1024 || payload > length || PREFIX_LEN + json_len > payload {
-        return Err("Некорректный размер ASAR header".into());
+        return Err("Improper size of ASAR header".into());
     }
     Ok((json_len, payload))
 }
@@ -82,7 +82,7 @@ fn content_range(
     let end = start
         .checked_add(size)
         .filter(|n| *n <= length)
-        .ok_or("ASAR entry вне файла")?;
+        .ok_or("ASAR entry outside the file")?;
     Ok(start..end)
 }
 fn read_header(path: &Path) -> Option<Value> {
@@ -148,7 +148,7 @@ pub(crate) fn plan_asar_mode(data: &[u8], mode: Mode) -> Result<Plan<'_>, String
         let range = content_range(file, payload, data.len())?;
         let p = plan_js_mode(&data[range.clone()], mode)?;
         if p.changes > 0 && file.get("integrity").is_some() {
-            return Err("ASAR содержит integrity-метаданные: эта упаковка пока не поддерживается; архив сохранён".into());
+            return Err("ASAR Contains Integrity Metadata: This Packaging Is Not Supported Yet; Archives Retained".into());
         }
         result.changes += p.changes;
         result.existing += p.existing;
@@ -208,7 +208,7 @@ mod tests {
     }
     #[test]
     fn patches_complete_js_entry_and_refuses_integrity_archive() {
-        let js = "x.resetIsTierGCPTos(),x.isGoogleInternal; // привет".as_bytes();
+        let js = "x.resetIsTierGCPTos(),x.isGoogleInternal; // hello".as_bytes();
         let input = fixture(js, false);
         let p = plan_asar(&input).unwrap();
         assert_eq!(p.changes, 1);

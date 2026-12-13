@@ -981,7 +981,11 @@ pub fn capabilities(interface: u32) -> Result<Vec<Capability>, String> {
                 .collect();
             workers
                 .into_iter()
-                .map(|worker| worker.join().map_err(|_| "Ошибка проверки DNS".to_string()))
+                .map(|worker| {
+                    worker
+                        .join()
+                        .map_err(|_| "DNS verification error".to_string())
+                })
                 .collect::<Result<Vec<_>, _>>()
         })?;
         for (host, (hits, reference)) in results {

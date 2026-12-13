@@ -1,39 +1,39 @@
-# Проверка Linux и актуальных версий
+# Verification of Linux and current versions
 
-В версии 2.5.0 изменения PR #29 объединены с собственными исправлениями обнаружения CLI, авторизации и DNS.
+In version 2.5.0, changes to PR #29 are combined with proprietary fixes for CLI detection, authorization, and DNS.
 
-## Подтверждено 30 октября 2026
+## Confirmed October 30, 2026
 
-- Debian 12 x86_64 в WSL 2: нативная сборка, модульные тесты и socket-тесты.
-- Настройка настоящего системного резолвера, Gemini и поддоменов AI Studio; обычные домены, IPv6-ответы и TCP DNS сохраняют исходные DNS-серверы.
-- Повторная проверка выявила и устранила потерю обычного DNS при добавлении route-only доменов systemd-resolved: исходный default route сохраняется через `~.`, а откат возвращает первоначальный список доменов. Проверен полный цикл с пустым исходным списком доменов и стандартным stub-резолвером 127.0.0.53.
-- Локальный IPv6 DNS (`fe80::…`) сохраняет scope интерфейса. Имя и индекс определяются через API ядра в текущем пространстве сети, без предположений о монтировании `/sys`.
-- Запуск без systemd, повторная настройка, восстановление исходных `resolv.conf` и hosts, повторный откат.
-- Сторонние изменения DNS блокируют откат; исходные настройки и работающий релей сохраняются.
-- Настоящий systemd-resolved 252 и отдельный D-Bus внутри пространства имён: DNS и домены интерфейса применяются и восстанавливаются. Ошибка регистрации systemd unit не скрывается и не запускает незарегистрированный резервный процесс; сгенерированный unit проходит `systemd-analyze verify`.
-- CLI 1.4.11 Linux: ошибка `lsof` блокирует запись; патч, нативный запуск `--version`, повторное применение и восстановление исходного SHA-256 проходят.
-- Linux ARM64: сборка с `vendored-openssl`, запуск `--version`, 29 тестов патчера и 5 socket-тестов под QEMU AArch64. Это проверка в эмуляции, а не на физическом ARM64-устройстве.
-- Официальные CLI 1.4.11 Windows x64, Linux x64, macOS ARM64 и macOS x64 сверены с SHA-512 из манифестов и проходят проверки обнаружения, патча и отката.
-- App 2.28.1 Windows и Linux: одинаковый ASAR SHA-256 `cec1039f841be1976dfeef6a9fdb6e71c6981e6857c222430105e3b6979612af`. Внутри ASAR относительно 2.28.0 изменён только `package.json`; исполняемые JS-модули совпадают.
+- Debian 12 x86_64 in WSL 2: Native build, modular tests and socket tests.
+- Configure a real system solver, Gemini, and AI Studio subdomains; common domains, IPv6 responses, and TCP DNS retain the original DNS servers.
+- The recheck identified and eliminated the loss of normal DNS when route-only systemd-resolved domains were added: the original default route is saved through `~.`, and the rollback returns the original domain list. The full cycle with an empty source list of domains and a standard stub resolution of 127.0.0.53 is verified.
+- Local IPv6 DNS (`fe80::…`) stores the interface scope. Name and index are determined through the kernel API in the current network space, with no assumptions about mounting `/sys`.
+- Start without systemd, re-configure, restore the original `resolv.conf` and hosts, re-roll.
+- Third-party DNS changes block rollback; initial settings and running relays are saved.
+- The real systemd-resolved 252 and a separate D-Bus inside the namespace: DNS and interface domains are applied and restored. The systemd unit registration error does not hide or start an unregistered backup process; the generated unit passes `systemd-analyze verify`.
+- CLI 1.4.11 Linux: The `lsof` error blocks the recording; patch, native `--version` launch, reuse, and restore the original SHA-256 pass.
+- Linux ARM64: build with `vendored-openssl`, run `--version`, 29 patcher tests and 5 socket tests under QEMU AArch64. This is a test in emulation, not on a physical ARM64 device.
+- The official CLI 1.4.11 Windows x64, Linux x64, macOS ARM64 and macOS x64 are checked against SHA-512 from manifests and undergo detection, patch and rollback checks.
+- App 2.28.1 Windows and Linux: the same ASAR SHA-256 `cec1039f841be1976dfeef6a9fdb6e71c6981e6857c222430105e3b6979612af`. Inside ASAR, only `package.json` is changed relative to 2.28.0; executable JS modules are the same.
 
-Сетевые сценарии используют локальные DNS/HTTPS-фикстуры в изолированном пространстве сети. Они проверяют настройку и откат, но не измеряют доступность Google из рабочей сети. Проверка App относится к архивам приложения; интерактивный вход и запрос модели с Google-аккаунтом не выполнялись. Физическое устройство Linux ARM64 не использовалось.
+Network scripts use local DNS/HTTPS fixtures in an isolated network space. They check for setup and rollback, but they don't measure Google's availability from the work network. App validation refers to the application archives; interactive login and query models with a Google account were not performed. Linux ARM64 physical device was not used.
 
-## Дополнительно проверено 31 октября 2026
+## Further verified October 31, 2026
 
-- Release-сборки Windows x64, Linux x64 и Linux ARM64; пакет Debian с зависимостями и точным совпадением вложенного движка.
-- CLI 1.4.12 Linux: нативный запуск после патча, повторное применение и точный откат. С предупреждениями GVFS/portal патч разрешён только для посторонних ресурсов; реальные держатели файлов и ошибки lsof продолжают блокировать запись.
-- App 2.28.2 Windows/Linux: одинаковые ASAR, относительно 2.28.1 изменён только `package.json`. Официальные CLI 1.4.11/1.4.12 всех четырёх платформ проходят проверки патча и отката.
-- macOS Apple Silicon и Intel: нативные release-сборки, модульные и socket-тесты, проверки CLI и запуска в GitHub Actions. Интерактивный GUI и запросы модели с авторизацией не проверялись.
+- Release-assemblies of Windows x64, Linux x64 and Linux ARM64; Debian package with dependencies and exact match of the nested engine.
+- CLI 1.4.12 Linux: native launch after the patch, reuse and exact rollback. With GVFS/portal warnings, the patch is only allowed for extraneous resources; real file holders and lsof errors continue to block the record.
+- App 2.28.2 Windows/Linux: the same ASAR, compared to 2.28.1 changed only `package.json`. Official CLI 1.4.11/1.4.12 of all four platforms pass patch and rollback checks.
+- macOS Apple Silicon and Intel: native release builds, modular and socket tests, CLI checks and launches in GitHub Actions. Interactive GUI and authorization model queries were not verified.
 
-Подробности и ссылка на pipeline: [проверка 2.5.0](releases/v2.5.0-validation.md).
+Details and link to pipeline: [2.5.0](releases/v2.5.0-validation.md).
 
-## Проверено 24 ноября 2026
+## Retrieved 24 November 2026
 
-- Ubuntu 22.04.5 (glibc 2.35, как в CI) в WSL 2 на Windows 11, ветка 2.6.0: 245 модульных и 5 socket-тестов, официальные CLI-профили с откатом, установщик, обёртки, сборка, настройка и откат в изолированных пространствах (`verify_linux_runtime.py`) и проверка релиза.
-- Сборки Windows, macOS и Linux без предупреждений о неиспользуемом коде.
-- Скрипты `tests/*.py` требуют Python 3.11+: `verify_cli_profiles.py` использует `hashlib.file_digest`, `verify_release.py` — `tomllib`. В Ubuntu 22.04 по умолчанию Python 3.10, поэтому использовался Python 3.12 из `ppa:deadsnakes/ppa`.
+- Ubuntu 22.04.5 (glibc 2.35 as in CI) in WSL 2 on Windows 11, a 2.6.0 branch: 245 modular and 5 socket tests, official rollback CLI profiles, installer, wrappers, build, customize and roll back in isolated spaces (`verify_linux_runtime.py`) and release validation.
+- Build Windows, macOS and Linux without warning of unused code.
+- `tests/*.py` scripts require Python 3.11+: `verify_cli_profiles.py` uses `hashlib.file_digest`, `verify_release.py` uses `tomllib`. Ubuntu 22.04 is the default Python 3.10, so Python 3.12 from `ppa:deadsnakes/ppa` was used.
 
-## Воспроизведение
+## Reproducing the checks
 
 ```sh
 cargo test --locked --bin antigravity-bypass-russia --test cli
@@ -43,23 +43,22 @@ python3.12 tests/verify_cli_profiles.py --target x86_64-unknown-linux-gnu
 python3.12 tests/verify_release.py target/debug/antigravity-bypass-russia
 ```
 
-На Windows те же шаги выполняются в WSL 2: `wsl --install -d Ubuntu-22.04`, затем
-`build-essential pkg-config libssl-dev iproute2 procps psmisc lsof`, Rust через rustup и
-Python 3.11+. Клонируйте репозиторий в файловую систему Linux (`~/…`), а не в `/mnt/c`:
-сборка там быстрее, а `git` не требует исключений владельца каталога.
+On Windows, the same steps are performed in WSL 2: `wsl --install -d Ubuntu-22.04`, then `build-essential pkg-config libssl-dev iproute2 procps psmisc lsof`, Rust via rustup, and Python 3.11+. Clone the
+repository into a Linux file system (`~/…`) rather than `/mnt/c`: build there is faster, and `git`
+requires no directory owner exceptions.
 
-Последняя команда требует `unshare`, `mount`, `iproute2`, `lsof` и OpenSSL. Она создаёт отдельные пространства PID, монтирования и сети: hosts, DNS, системные команды и служба тестируются без изменения рабочей сети WSL.
+The latter command requires `unshare`, `mount`, `iproute2`, `lsof`, and OpenSSL. It creates separate PID, mount, and network spaces: hosts, DNS, system commands, and service are tested without changing the WSL work network.
 
-Опция `--cli-fixture /path/to/agy` дополнительно проверяет настоящий CLI актуальной зафиксированной версии (сейчас 1.4.12). Для прежнего CLI используйте `--cli-version 1.4.11`. Опции `--resolved-binary` и `--dbus-daemon` позволяют использовать распакованные официальные пакеты systemd-resolved и D-Bus внутри изоляции. Для их библиотек при необходимости задаётся `LD_LIBRARY_PATH`; пакеты не нужно устанавливать в рабочую систему.
+The `--cli-fixture /path/to/agy` option further validates the current fixed version of the present CLI (now 1.4.12). For the old CLI, use `--cli-version 1.4.11`. The `--resolved-binary` and `--dbus-daemon` options allow you to use the unpacked official systemd-resolved and D-Bus packages inside the insulation. Their libraries are set to `LD_LIBRARY_PATH` if necessary; packets do not need to be installed in the working system.
 
-Для сверки App:
+To check the App:
 
 ```sh
 python3 tests/verify_app_artifacts.py /path/to/resources/app.asar --previous /path/to/2.28.0/resources/app.asar
 ```
 
-## Условия работы
+## Conditions of work
 
-Готовые Linux-сборки нацелены на glibc 2.35+ и OpenSSL 3. Поддерживаются systemd-resolved и обычный файл `/etc/resolv.conf`. Управляемая сторонней службой символическая ссылка без доступного systemd-resolved сохраняется без изменений; такая конфигурация требует отдельной настройки.
+Ready-made Linux builds target glibc 2.35+ and OpenSSL 3. Systemd-resolved and a regular `/etc/resolv.conf` file are supported. A third-party managed symbolic link without available systemd-resolved is saved unchanged; this configuration requires separate configuration.
 
-Linux использует 127.0.0.55, чтобы не занимать адреса systemd-resolved 127.0.0.53/54. Перед переключением DNS проверяется готовность релея. При откате исходный DNS восстанавливается до остановки процесса. Без systemd автоматический запуск после перезагрузки не настраивается.
+Linux uses 127.0.0.55 to keep systemd-resolved 127.0.0.53/54. Before switching the DNS, the relay readiness is checked. When rolled back, the original DNS is restored until the process stops. Without systemd, automatic start-up after restarting is not configured.

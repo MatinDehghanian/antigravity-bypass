@@ -1,88 +1,88 @@
-name: "Сообщить об ошибке"
-description: "Проблема с обходом, подключением, локальным DNS или настройкой приложения"
+name: "Report a bug"
+description: "Problems with the bypass, connectivity, local DNS, or app setup"
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Перед отправкой обращения убедитесь, что:
-        1. У вас установлена [последняя версия утилиты](https://github.com/vezlin1/antigravity-bypass-russia/releases/latest).
-        2. Ошибка **не** относится к [ограничениям аккаунта Google (`#3501`, `Verification Required`, `Quota`)](https://github.com/vezlin1/antigravity-bypass-russia#account-errors).
-        3. Проблема не связана с настольным приложением **Gemini Desktop (`Gemini.exe`)** — оно не поддерживается (используйте веб-версию `gemini.google.com`).
+        Before opening an issue, complete the checklist below.
+        1. Install the [latest release](https://github.com/vezlin1/antigravity-bypass-russia/releases/latest).
+        2. Review the [Google account errors](https://github.com/vezlin1/antigravity-bypass-russia#account-errors) before reporting license, verification, or quota messages.
+        3. For Gemini, use the [web app](https://gemini.google.com). Gemini Desktop is outside the scope of this project.
 
   - type: checkboxes
     id: checklist
     attributes:
-      label: "Проверки перед отправкой"
+      label: "Before submitting"
       options:
-        - label: "Я проверил(а), что использую последнюю версию с GitHub Releases"
+        - label: "I am using the latest version from GitHub Releases."
           required: true
-        - label: "Ошибка — НЕ #3501 (лицензия), НЕ Verification Required и НЕ Quota exceeded"
+        - label: "I ruled out license error #3501, Verification Required, and Quota exceeded."
           required: true
-        - label: "Я запустил(а) [5] Проверить подключение и прикладываю файл диагностики [7]"
+        - label: "I ran [5] Check connection and attached the report from [7] Save diagnostics."
           required: true
 
   - type: dropdown
     id: os
     attributes:
-      label: "Операционная система"
+      label: "Operating system"
       options:
         - "Windows 11"
         - "Windows 10"
         - "macOS (Apple Silicon)"
         - "macOS (Intel)"
         - "Linux (Ubuntu / Debian / Mint)"
-        - "Linux (другой дистрибутив)"
+        - "Linux (another distribution)"
     validations:
       required: true
 
   - type: input
     id: bypass_version
     attributes:
-      label: "Версия утилиты (подтвердите, что последняя)"
-      description: "Указана в заголовке меню или выводе команды `--version`."
-      placeholder: "например, v3.1.1"
+      label: "Tool version (confirm it is the latest)"
+      description: "Check the menu header or run `--version`."
+      placeholder: "For example, v3.1.1"
     validations:
       required: true
 
   - type: dropdown
     id: client
     attributes:
-      label: "Какой клиент не работает?"
+      label: "Which client doesn't work?"
       options:
         - "Antigravity App"
         - "Antigravity IDE"
-        - "Расширение VS Code / Cursor / Windsurf"
+        - "VS Code / Cursor / Windsurf extension"
         - "Antigravity CLI (agy)"
-        - "Веб-версия Gemini / AI Studio"
+        - "Gemini / AI Studio (web)"
     validations:
       required: true
 
   - type: dropdown
     id: vpn
     attributes:
-      label: "Включён ли VPN или прокси?"
+      label: "Is a VPN or proxy enabled?"
       options:
-        - "Нет"
-        - "Да (TUN VPN: Clash / Throne / Amnezia / WireGuard / другой)"
-        - "Да (обычный VPN / системный прокси)"
+        - "No"
+        - "Yes (TUN VPN: Clash / Throne / Amnezia / WireGuard / Other)"
+        - "Yes (regular VPN or system proxy)"
     validations:
       required: true
 
   - type: textarea
     id: error_text
     attributes:
-      label: "Точный текст ошибки в клиенте или вывод пункта [5]"
-      description: "Скопируйте текст ошибки из Antigravity или вывод [5] Проверить подключение."
-      placeholder: "Например: HTTP 400 FAILED_PRECONDITION / порт 53 занят / трафик идёт напрямую на Google..."
+      label: "Client error or output from option [5]"
+      description: "Paste the full Antigravity error or the output of [5] Check connection."
+      placeholder: "For example, HTTP 400 FAILED_PRECONDITION / port 53 is busy / traffic goes directly to Google."
     validations:
       required: true
 
   - type: textarea
     id: diagnostics
     attributes:
-      label: "Файл диагностики из пункта [7] (antigravity-diagnostics-*.json)"
-      description: "Выберите в меню [7] Сохранить диагностику и перетащите созданный JSON-файл сюда (или вставьте его содержимое). Пароли, токены и тексты переписок в отчёт не попадают."
-      placeholder: "Перетащите файл antigravity-diagnostics-*.json сюда или вставьте JSON..."
+      label: "Diagnostics file from option [7] (antigravity-diagnostics-*.json)"
+      description: "Select [7] Save diagnostics, then attach the JSON file or paste its contents here. The report excludes passwords, tokens, and chat messages."
+      placeholder: "Drag the antigravity-diagnostics-*.json file here or paste JSON..."
     validations:
       required: true

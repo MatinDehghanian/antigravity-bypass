@@ -38,17 +38,17 @@ jobs:
               sections.set(name, body.slice(start, end).trim());
             }
 
-            // Strip checkbox boilerplate so template text ("НЕ #3501 / Verification Required")
+            // Strip checkbox boilerplate so template references to account errors
             // never triggers false account-error detection.
             const strippedBody = body
-              .replace(/^###\s+Проверки перед отправкой[\s\S]*?(?=^###\s+|(?![\s\S]))/gmi, '')
+              .replace(/^###\s+(?:Before submitting|Проверки перед отправкой)[\s\S]*?(?=^###\s+|(?![\s\S]))/gmi, '')
               .replace(/^\s*-\s*\[[ xX]\]\s+.*$/gm, '');
             const userText = `${title}\n${strippedBody}`;
 
             const labels = new Set();
 
             // 1. OS label
-            const osText = (sections.get('операционная система') || userText).toLowerCase();
+            const osText = (sections.get('operating system') || sections.get('операционная система') || userText).toLowerCase();
             if (osText.includes('windows')) {
               labels.add('os:windows');
             } else if (osText.includes('macos') || osText.includes('darwin') || osText.includes('apple silicon')) {
@@ -58,9 +58,9 @@ jobs:
             }
 
             // 2. VPN conflict signal
-            const vpnText = (sections.get('включён ли vpn или прокси?') || '').toLowerCase();
+            const vpnText = (sections.get('is a vpn or proxy enabled?') || sections.get('включён ли vpn или прокси?') || '').toLowerCase();
             if (
-              vpnText.startsWith('да') ||
+              /^(?:yes|да)(?:\s|$)/i.test(vpnText) ||
               /\b(198\.18\.|fake-?ip|throne|mihomo|sing-tun|wintun)\b/i.test(userText)
             ) {
               labels.add('area:vpn-conflict');
@@ -85,7 +85,7 @@ jobs:
             if (
               /^\[version\]/i.test(title) ||
               /\b(unsupported_version|no_pattern_match|profile_mismatch|partial_patch_missing_backup|legacy_patch_missing_backup|invalid_section)\b/i.test(userText) ||
-              /версия.*не поддерживается/i.test(userText)
+              /unsupported (?:client )?version|(?:client )?version.*(?:is not supported|unsupported)|версия.*не поддерживается/i.test(userText)
             ) {
               labels.add('area:patcher');
             }
@@ -105,7 +105,8 @@ jobs:
             }
 
             // 7. Diagnostics presence check
-            const diagSection = sections.get('файл диагностики из пункта [7] (antigravity-diagnostics-*.json)') || body;
+            const diagSection = sections.get('diagnostics file from option [7] (antigravity-diagnostics-*.json)') ||
+              sections.get('файл диагностики из пункта [7] (antigravity-diagnostics-*.json)') || body;
             const hasDiagnostics =
               /antigravity-diagnostics-/i.test(diagSection) ||
               /"schema_version"\s*:\s*\d+/i.test(diagSection) ||
@@ -135,6 +136,8 @@ jobs:
               reportedVersionRaw = jsonVer[1];
             } else {
               const formVer =
+                sections.get('tool version (confirm it is the latest)') ||
+                sections.get('bypass tool version') ||
                 sections.get('версия утилиты (подтвердите, что последняя)') ||
                 sections.get('версия утилиты обхода') ||
                 '';
@@ -203,23 +206,23 @@ jobs:
             const notes = [];
             if (isAccount3501 || isVerification) {
               notes.push(
-                '### Похоже на ограничение на стороне аккаунта Google (`#3501` / `SUBSCRIPTION_REQUIRED` / `Verification Required`)\n' +
-                'Это сообщение означает, что сетевой обход сработал, но ограничение выставил сам Google для данного аккаунта (лицензия или верификация). ' +
-                'Подробности и рекомендации: [3 ошибки, которые НЕ относятся к обходу](https://github.com/' + owner + '/' + repo + '#account-errors).'
+                '### Possible Google account restriction (`#3501` / `SUBSCRIPTION_REQUIRED` / `Verification Required`)\n' +
+                'Google may require a product license or account verification. ' +
+                'See [Google account errors](https://github.com/' + owner + '/' + repo + '#account-errors) for next steps.'
               );
             }
             if (outdatedLatestTag) {
               const shownReported = reportedSemver.join('.');
               notes.push(
-                `### Используется устаревшая версия утилиты (\`v${shownReported}\`)\n` +
-                `Актуальный релиз — [**\`${outdatedLatestTag}\`**](https://github.com/${owner}/${repo}/releases/latest). ` +
-                'Пожалуйста, обновитесь до последней версии, повторите пункт **[1] Включить обход** и, если проблема сохранится, приложите новый отчёт диагностики **[7]**.'
+                `### Outdated tool version (\`v${shownReported}\`)\n` +
+                `The latest release is [**\`${outdatedLatestTag}\`**](https://github.com/${owner}/${repo}/releases/latest). ` +
+                'Update, then select **[1] Enable bypass** again. If the problem persists, select **[7] Save diagnostics** and attach the new report.'
               );
             }
             if (labels.has('needs-diagnostics')) {
               notes.push(
-                '### Не хватает файла диагностики `[7]`\n' +
-                'Чтобы мы могли быстрее помочь, выберите в меню утилиты **[7] Сохранить диагностику** и прикрепите созданный файл `antigravity-diagnostics-*.json` в комментарий (он не содержит паролей, токенов и текстов переписок).'
+                '### Diagnostic report missing\n' +
+                'Select **[7] Save diagnostics** and attach `antigravity-diagnostics-*.json` in a comment. The report excludes passwords, tokens, and chat messages.'
               );
             }
 
@@ -229,8 +232,8 @@ jobs:
                 repo,
                 issue_number: issueNumber,
                 body:
-                  'Спасибо за обращение! Автоматическая проверка заметила следующее:\n\n' +
+                  'Thanks for opening an issue. Automated checks found the following.\n\n' +
                   notes.join('\n\n') +
-                  '\n\n---\n<sub>Автоматический триаж • если мы ошиблись, просто ответьте в этом обращении.</sub>',
+                  '\n\n---\n<sub>Automated triage. If this assessment is incorrect, reply in this issue.</sub>',
               });
             }

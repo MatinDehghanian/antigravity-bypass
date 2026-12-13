@@ -31,7 +31,7 @@ mod windows {
     }
     fn path() -> Result<PathBuf, String> {
         Ok(
-            PathBuf::from(std::env::var_os("APPDATA").ok_or("APPDATA не задан")?)
+            PathBuf::from(std::env::var_os("APPDATA").ok_or("APPDATA not given")?)
                 .join("AntigravityBypassRussia")
                 .join("cli_endpoint.json"),
         )
@@ -55,7 +55,7 @@ mod windows {
             return Ok(None);
         }
         if code != 0 || length > 64 * 1024 {
-            return Err(format!("Чтение CLOUD_CODE_URL: {code}"));
+            return Err(format!("Reading CLOUD_CODE_URL: {code}"));
         }
         let mut data = vec![0u8; length as usize];
         let code = unsafe {
@@ -70,7 +70,7 @@ mod windows {
             )
         };
         if code != 0 {
-            return Err(format!("Чтение CLOUD_CODE_URL: {code}"));
+            return Err(format!("Reading CLOUD_CODE_URL: {code}"));
         }
         data.truncate(length as usize);
         Ok(Some(Value { kind, data }))
@@ -111,10 +111,10 @@ mod windows {
             RegCloseKey(key);
         }
         if code != 0 && code != 2 {
-            return Err(format!("Запись CLOUD_CODE_URL: {code}"));
+            return Err(format!("Recording CLOUD_CODE_URL: {code}"));
         }
         if read()?.as_ref() != value {
-            return Err("CLOUD_CODE_URL: проверка записи не пройдена".into());
+            return Err("CLOUD_CODE_URL: Record check failed".into());
         }
         use windows_sys::Win32::UI::WindowsAndMessaging::{
             SendMessageTimeoutW, HWND_BROADCAST, SMTO_ABORTIFHUNG, WM_SETTINGCHANGE,
@@ -147,7 +147,7 @@ mod windows {
                 .as_ref()
                 .is_some_and(|v| !matches!(v.kind, REG_SZ | REG_EXPAND_SZ))
         {
-            return Err("Некорректный backup CLOUD_CODE_URL".into());
+            return Err("Incorrect backup of CLOUD_CODE_URL".into());
         }
         Ok(Some(backup))
     }
@@ -181,7 +181,7 @@ mod windows {
         if read()?
             .is_some_and(|value| !value_text(&value).is_some_and(|s| super::managed_endpoint(&s)))
         {
-            return Ok("Пользовательский CLOUD_CODE_URL сохранён".into());
+            return Ok("User CLOUD_CODE_URL saved".into());
         }
         apply()
     }
@@ -193,18 +193,18 @@ mod windows {
         let current = read()?;
         let modified = expected();
         if current.as_ref() == Some(&modified) {
-            return Ok("CLI endpoint уже настроен".into());
+            return Ok("CLI Endpoint is already set up.".into());
         }
         if let Some(backup) = load(&path)? {
             if current != backup.original {
-                return Err("CLOUD_CODE_URL изменён пользователем; значение сохранено".into());
+                return Err("CLOUD_CODE_URL is modified by the user; the value is saved".into());
             }
         } else {
             if current
                 .as_ref()
                 .is_some_and(|v| !matches!(v.kind, REG_SZ | REG_EXPAND_SZ))
             {
-                return Err("CLOUD_CODE_URL имеет неподдерживаемый тип; значение сохранено".into());
+                return Err("CLOUD_CODE_URL has an unsupported type; the value is retained".into());
             }
             fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
             let backup = Backup {
@@ -218,11 +218,11 @@ mod windows {
             )?;
         }
         if read()? != current {
-            return Err("CLOUD_CODE_URL изменился во время подготовки backup".into());
+            return Err("CLOUD_CODE_URL changed during backup preparation".into());
         }
         write(Some(&modified))?;
         Ok(
-            "CLI CLOUD_CODE_URL настроен; прежнее значение сохранено. Откройте новый терминал."
+            "CLI CLOUD_CODE_URL is configured; the same value is saved. Open a new terminal."
                 .into(),
         )
     }
@@ -235,7 +235,7 @@ mod windows {
         if current != backup.original {
             if current.as_ref() != Some(&backup.modified) {
                 return Err(
-                    "CLOUD_CODE_URL изменён после настройки; backup и текущее значение сохранены"
+                    "CLOUD_CODE_URL changed after setting up; backup and current value saved"
                         .into(),
                 );
             }
@@ -263,11 +263,11 @@ mod windows {
         match fs::read(automatic_path()) {
             Ok(bytes) => {
                 let backup: Backup = serde_json::from_slice(&bytes)
-                    .map_err(|_| "Повреждена копия автоматического endpoint")?;
+                    .map_err(|_| "Automatic Endpoint Copy Damaged")?;
                 if backup.schema != 2
                     || !value_text(&backup.modified).is_some_and(|v| super::is_gateway_endpoint(&v))
                 {
-                    return Err("Неизвестный формат копии автоматического endpoint".into());
+                    return Err("Unknown copy format of automatic endpoint".into());
                 }
                 Ok(Some(backup))
             }
@@ -282,7 +282,7 @@ mod windows {
         let current = read()?;
         if current != backup.original {
             if current.as_ref() != Some(&backup.modified) {
-                return Err("CLOUD_CODE_URL изменён пользователем; копия сохранена".into());
+                return Err("CLOUD_CODE_URL modified by the user; copy saved".into());
             }
             write(backup.original.as_ref())?;
         }
@@ -404,10 +404,7 @@ pub fn apply_if_default() -> Result<String, String> {
     }
     #[cfg(not(any(windows, target_os = "macos")))]
     {
-        Ok(
-            "CLOUD_CODE_URL для CLI: глобальная настройка на этой платформе не поддерживается"
-                .into(),
-        )
+        Ok("CLOUD_CODE_URL for CLI: global configuration on this platform is not supported".into())
     }
 }
 
@@ -474,7 +471,11 @@ mod loopback_guard_tests {
             "http://user@127.0.0.1:8585",
             "",
         ] {
-            assert_eq!(parse_loopback_endpoint(non_loopback), None, "{non_loopback}");
+            assert_eq!(
+                parse_loopback_endpoint(non_loopback),
+                None,
+                "{non_loopback}"
+            );
         }
     }
 

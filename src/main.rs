@@ -10,20 +10,20 @@ mod update_check;
 fn print_help() {
     println!(
         "ANTIGRAVITY-BYPASS-RUSSIA (v{})\n\
-        Использование: antigravity-bypass-russia [КОМАНДА] [ОПЦИИ]\n\n\
-        Команды:\n\
-          unlock        Включить обход (файлы приложения и DNS)\n\
-          patch-files   Патч поддерживаемых файлов [необязательный путь]\n\
-          dns           Настройка SmartDNS / NRPT обхода\n\
-          tune          Оптимизация сетевого стека TCP (Window Auto-Tuning, 512KB)\n\
-          diagnostics   DNS, проверка TLS/сертификата и HTTP (без входа в аккаунт)\n\
-          doctor        Автодиагностика и безопасный ремонт [--json | --fix]\n\
-          report        Сохранить диагностику в JSON [необязательный каталог]\n\
-          rollback      Отключить обход и восстановить сохранённые настройки\n\
-          status        Отображение текущего статуса системы и выход\n\n\
-        Опции:\n\
-          -h, --help    Показать эту справку\n\
-          -V, --version Показать версию\n",
+        Usage: antigravity-bypass-russia [COMMAND] [OPTIONS]\n\n\
+        Commands:\n\
+          unlock        Enable bypass (application files and DNS)\n\
+          patch-files   Patch supported files [optional path]\n\
+          dns           Configure SmartDNS / NRPT\n\
+          tune          Tune the TCP stack (Window Auto-Tuning, 512 KB)\n\
+          diagnostics   Check DNS, TLS certificates, and HTTP without signing in\n\
+          doctor        Diagnose problems and apply safe fixes [--json | --fix]\n\
+          report        Save diagnostics as JSON [optional directory]\n\
+          rollback      Disable bypass and restore saved settings\n\
+          status        Show current system status and exit\n\n\
+        Options:\n\
+          -h, --help    Show this help\n\
+          -V, --version Show version\n",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -31,7 +31,7 @@ fn print_help() {
 fn main() {
     #[cfg(any(windows, unix))]
     if let Err(error) = system::user_context::initialize() {
-        eprintln!("Не удалось определить профиль пользователя: {error}");
+        eprintln!("Unable to identify user profile: {error}");
         std::process::exit(1);
     }
     let args: Vec<String> = system::env::args().collect();
@@ -85,7 +85,7 @@ fn main() {
         return;
     }
     if command.is_empty() && args.len() > 1 {
-        eprintln!("Лишние аргументы. См. --help");
+        eprintln!("Unexpected arguments. See --help.");
         std::process::exit(2);
     }
     if !matches!(
@@ -102,7 +102,7 @@ fn main() {
             | "tune"
             | "--tune"
     ) {
-        eprintln!("Неизвестная команда: {command}");
+        eprintln!("Unknown command: {command}");
         std::process::exit(2);
     }
     if args.len()
@@ -115,7 +115,7 @@ fn main() {
             2
         }
     {
-        eprintln!("Лишние аргументы. См. --help");
+        eprintln!("Unexpected arguments. See --help.");
         std::process::exit(2);
     }
     if command == "status" {
@@ -129,7 +129,7 @@ fn main() {
             Some("--json") => (true, false),
             Some("--fix") => (false, true),
             Some(other) => {
-                eprintln!("Неизвестная опция для doctor: {other}. Используйте --json или --fix");
+                eprintln!("Unknown option for doctor: {other}. Use --json or --fix");
                 std::process::exit(2);
             }
         };
@@ -147,7 +147,7 @@ fn main() {
     }
     system::ensure_admin();
     if !system::check_single_instance() {
-        eprintln!("Уже выполняется другая операция обходчика");
+        eprintln!("Another roundabout operation is already under way.");
         std::process::exit(1);
     }
     let ok = match command {

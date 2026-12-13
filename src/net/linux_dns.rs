@@ -130,7 +130,7 @@ fn validate_servers_for_ip(servers: &[IpAddr], listen_ip: &str) -> Result<(), St
                 || s.is_multicast()
         })
     {
-        return Err("Не найдены исходные DNS-серверы Linux; настройки сохранены".into());
+        return Err("Original Linux DNS servers not found; settings saved".into());
     }
     Ok(())
 }
@@ -152,7 +152,7 @@ fn run(args: &[String]) -> Result<String, String> {
 
 fn values(kind: &str, link: impl ToString) -> Result<Vec<String>, String> {
     let text = run(&[kind.into(), link.to_string()])?;
-    let (_, values) = text.split_once(':').ok_or("Неизвестный ответ resolvectl")?;
+    let (_, values) = text.split_once(':').ok_or("Unknown answer resolvesectl")?;
     Ok(values.split_whitespace().map(String::from).collect())
 }
 
@@ -196,7 +196,7 @@ fn file_plan(original: &[u8]) -> Result<Plan, String> {
 }
 
 fn file_plan_for_ip(original: &[u8], listen_ip: &str) -> Result<Plan, String> {
-    let text = std::str::from_utf8(original).map_err(|_| "resolv.conf не является UTF-8")?;
+    let text = std::str::from_utf8(original).map_err(|_| "resolv.conf is not a UTF-8.")?;
     let mut servers = Vec::new();
     let mut applied = format!("# ANTIGRAVITY-BYPASS-RUSSIA\nnameserver {}\n", listen_ip);
     for line in text.split_inclusive('\n') {
@@ -209,9 +209,9 @@ fn file_plan_for_ip(original: &[u8], listen_ip: &str) -> Result<Plan, String> {
         if fields.first() == Some(&"nameserver") {
             let server: IpAddr = fields
                 .get(1)
-                .ok_or("Пустой nameserver")?
+                .ok_or("Empty nameserver")?
                 .parse()
-                .map_err(|_| "Некорректный nameserver")?;
+                .map_err(|_| "Incorrect nameserver")?;
             if !servers.contains(&server) {
                 servers.push(server);
             }
@@ -352,18 +352,14 @@ pub fn prepare(if_index: u32) -> Result<(), String> {
             .iter()
             .map(|s| {
                 s.parse::<IpAddr>()
-                    .map_err(|_| "Неподдерживаемый формат DNS resolvectl".to_string())
+                    .map_err(|_| "Unsupported DNS resolveectl format".to_string())
             })
             .collect::<Result<Vec<_>, _>>()?;
         validate_servers(&servers)?;
         let default_route = match values("default-route", if_index)?.as_slice() {
             [value] if value == "yes" => true,
             [value] if value == "no" => false,
-            _ => {
-                return Err(
-                    "Неизвестная настройка default-route systemd-resolved; DNS сохранён".into(),
-                )
-            }
+            _ => return Err("Unknown default-route systemd-resolved setting; DNS saved".into()),
         };
         Plan {
             servers,
@@ -380,7 +376,7 @@ pub fn prepare(if_index: u32) -> Result<(), String> {
             .file_type()
             .is_symlink()
         {
-            return Err("resolv.conf управляется другой службой, а systemd-resolved недоступен; настройки DNS сохранены".into());
+            return Err("resolv.conf is managed by another service, and systemd-resolved is not available; DNS settings are saved".into());
         }
         file_plan(&fs::read(path).map_err(|e| e.to_string())?)?
     };
@@ -401,11 +397,11 @@ fn interface_name(index: u32) -> Result<String, String> {
             return unsafe { std::ffi::CStr::from_ptr(name.as_ptr()) }
                 .to_str()
                 .map(str::to_owned)
-                .map_err(|_| "Некорректное имя интерфейса".into());
+                .map_err(|_| "Incorrect interface name".into());
         }
     }
     let _ = index;
-    Err("Сетевой интерфейс уже изменился; повторите настройку".into())
+    Err("The network interface has already changed; reconfigure.".into())
 }
 
 fn interface_index(interface: &str) -> Option<u32> {
@@ -432,8 +428,7 @@ fn validate_current(plan: &Plan) -> Result<(), String> {
             let current = fs::read("/etc/resolv.conf").map_err(|e| e.to_string())?;
             if &current != original && &current != applied {
                 return Err(
-                    "resolv.conf изменён другой программой; файл и резервная копия сохранены"
-                        .into(),
+                    "resolv.conf modified by another program; file and backup saved".into(),
                 );
             }
         }
@@ -449,7 +444,9 @@ fn validate_current(plan: &Plan) -> Result<(), String> {
                 || (current_domains != *domains
                     && current_domains != routed_domains(domains, *default_route))
             {
-                return Err("DNS интерфейса изменён другой программой; настройки и резервная копия сохранены".into());
+                return Err(
+                    "DNS interface changed by another program; settings and backup saved".into(),
+                );
             }
         }
     }
@@ -467,7 +464,7 @@ pub fn apply() -> Result<(), String> {
             if &before == applied
                 && !crate::system::journal::verify_recorded_file(Path::new("/etc/resolv.conf"))?
             {
-                return Err("Нет подтверждённой резервной копии resolv.conf".into());
+                return Err("No confirmed backup of resolv.conf".into());
             }
             if &before == original {
                 crate::system::journal::apply(
@@ -491,7 +488,7 @@ pub fn apply() -> Result<(), String> {
                 &routed_domains(domains, *default_route),
             ) {
                 let restore = set_values("dns", interface, &original_dns(&plan));
-                return Err(format!("{error}; восстановление DNS: {restore:?}"));
+                return Err(format!("{error}; DNS recovery: {restore:?}"));
             }
             Ok(())
         }
@@ -507,9 +504,7 @@ pub fn remove() -> Result<(), String> {
         Backend::File { original, .. } => {
             crate::system::journal::restore(Path::new("/etc/resolv.conf"))?;
             if fs::read("/etc/resolv.conf").map_err(|e| e.to_string())? != *original {
-                return Err(
-                    "Не восстановлен исходный resolv.conf; служба оставлена включённой".into(),
-                );
+                return Err("Original resolv.confnot restored; service left on".into());
             }
         }
         Backend::Resolved {

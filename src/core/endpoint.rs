@@ -48,7 +48,7 @@ pub fn primary_skip_hints() -> Vec<String> {
             && !ide_settings_path(&install).is_some_and(|path| settings_use_daily(&path))
         {
             hints.push(format!(
-                "{}: в настройках IDE задан собственный jetski.cloudCodeUrl",
+                "{}: In the IDE settings set own jetski.cloudCodeUrl",
                 install.display()
             ));
         }
@@ -58,14 +58,14 @@ pub fn primary_skip_hints() -> Vec<String> {
         .is_ok_and(|running| !running.is_empty())
     {
         hints.push(
-            "Перезапустите Antigravity: открытое приложение ещё использует прежний адрес".into(),
+            "Restart Antigravity: the open application still uses the previous address".into(),
         );
     }
     if has_cli {
         hints.push(if super::endpoint_env::daily_configured() {
-            "CLI: откройте новый терминал, в уже открытых остался прежний CLOUD_CODE_URL".into()
+            "Open a new terminal, the old CLOUD_CODE_URLis still open.".into()
         } else {
-            "CLI: задан собственный CLOUD_CODE_URL, а основной Cloud Code из этой сети недоступен"
+            "CLI: A proprietary CLOUD_CODE_URLis specified, and the main Cloud Code from this network is not available."
                 .into()
         });
     }
@@ -164,7 +164,7 @@ fn restore_gateway_profile(path: &Path) -> Result<(), String> {
     if local {
         if !crate::system::journal::has_record(path) {
             return Err(format!(
-                "{}: отсутствует исходная копия настройки локального шлюза",
+                "{}: no original copy of local gateway configuration",
                 path.display()
             ));
         }
@@ -175,7 +175,7 @@ fn restore_gateway_profile(path: &Path) -> Result<(), String> {
 #[cfg(test)]
 fn apply_automatic_settings(path: &Path, endpoint: &str) -> Result<String, String> {
     let Some(text) = automatic_settings_text(path)? else {
-        return Ok("Собственный endpoint профиля сохранён".into());
+        return Ok("Own endpoint profile saved".into());
     };
     let updated = upsert_key(&text, IDE_SETTING, endpoint)?;
     if updated != text {
@@ -186,7 +186,7 @@ fn apply_automatic_settings(path: &Path, endpoint: &str) -> Result<String, Strin
             "automatic-endpoint-jsonc",
         )?;
     }
-    Ok("Профиль подключён к автоматическому выбору маршрутов".into())
+    Ok("Profile is connected to automatic route selection".into())
 }
 #[cfg(test)]
 fn automatic_settings_text(path: &Path) -> Result<Option<String>, String> {
@@ -202,7 +202,7 @@ fn automatic_settings_text(path: &Path) -> Result<Option<String>, String> {
         .filter(|v| !v.is_null())
     {
         let Some(setting) = setting.as_str() else {
-            return Err("Некорректный jetski.cloudCodeUrl; настройка сохранена".into());
+            return Err("Incorrect jetski.cloudCodeUrl; setting saved".into());
         };
         if !super::endpoint_env::managed_endpoint(setting) {
             return Ok(None);
@@ -245,12 +245,15 @@ pub fn selected_host(path: &Path) -> Result<String, String> {
     let endpoint = match setting {
         None | Some(serde_json::Value::Null) => "",
         Some(serde_json::Value::String(value)) => value.as_str(),
-        _ => return Err("Некорректный jetski.cloudCodeUrl; настройки не изменены".into()),
+        _ => return Err("Incorrect jetski.cloudCodeUrl; settings unchanged".into()),
     };
     match endpoint {
         "" | "https://cloudcode-pa.googleapis.com" => Ok("cloudcode-pa.googleapis.com".into()),
         DAILY_ENDPOINT => Ok("daily-cloudcode-pa.googleapis.com".into()),
-        _ => Err("В этом профиле задан собственный endpoint. Выберите профиль со стандартным Cloud Code.".into()),
+        _ => Err(
+            "This profile has its own endpoint. Select a profile with a standard Cloud Code."
+                .into(),
+        ),
     }
 }
 
@@ -263,7 +266,7 @@ pub fn select_for_test(path: &Path, host: &str) -> Result<(), String> {
         host,
         "cloudcode-pa.googleapis.com" | "daily-cloudcode-pa.googleapis.com"
     ) {
-        return Err("Неизвестный endpoint".into());
+        return Err("Unknown Endpoint".into());
     }
     let text = fs::read_to_string(path).map_err(|e| e.to_string())?;
     let updated = upsert_key(&text, IDE_SETTING, &format!("https://{host}"))?;
@@ -405,7 +408,7 @@ fn ide_settings_path(install: &Path) -> Option<PathBuf> {
 
 pub fn apply_ide(install: &Path) -> Result<String, String> {
     let path = ide_settings_path(install)
-        .ok_or_else(|| "не удалось найти settings.json IDE".to_string())?;
+        .ok_or_else(|| "We were unable to find the settings.json IDE.".to_string())?;
     apply_daily_settings(&path)
 }
 
@@ -419,7 +422,7 @@ fn apply_daily_settings(path: &Path) -> Result<String, String> {
                     Some(url) if super::endpoint_env::is_dead_loopback_endpoint(url) => {
                         replaced_dead_loopback = Some(url.to_string());
                     }
-                    _ => return Ok("Пользовательский jetski.cloudCodeUrl сохранён".into()),
+                    _ => return Ok("Preserved the custom jetski.cloudCodeUrl".into()),
                 }
             }
         }
@@ -427,7 +430,7 @@ fn apply_daily_settings(path: &Path) -> Result<String, String> {
     let msg = upsert_settings_file(path)?;
     if let Some(dead) = replaced_dead_loopback {
         Ok(format!(
-            "недоступный локальный endpoint {dead} заменён ({msg})"
+            "Inaccessible local endpoint {dead} replaced ({msg})"
         ))
     } else {
         Ok(msg)
@@ -439,11 +442,11 @@ fn upsert_settings_file(path: &Path) -> Result<String, String> {
     let (text, existed) = match fs::read_to_string(path) {
         Ok(t) => (t, true),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => (String::new(), false),
-        Err(e) => return Err(format!("не прочитать {}: {}", path.display(), e)),
+        Err(e) => return Err(format!("Do not read {}: {}", path.display(), e)),
     };
     let updated = upsert_key(&text, IDE_SETTING, DAILY_ENDPOINT)?;
     if updated == text {
-        return Ok("endpoint уже настроен".into());
+        return Ok("Endpoint is already set up.".into());
     }
     create_settings_directory(path)?;
     crate::system::journal::apply(
@@ -474,7 +477,7 @@ fn remove_settings_file(path: &Path) -> Result<(), String> {
             .as_deref()
             .map(std::str::from_utf8)
             .transpose()
-            .map_err(|e| format!("Исходные настройки не являются UTF-8: {e}"))?;
+            .map_err(|e| format!("The original settings are not UTF-8: {e}"))?;
         let original_endpoint = original_text.map(endpoint_value).transpose()?.flatten();
         let original_is_gateway = original_endpoint
             .as_ref()
@@ -488,7 +491,7 @@ fn remove_settings_file(path: &Path) -> Result<(), String> {
                 // second rollback cannot mistake it for an unjournalled override.
                 let original = original
                     .as_deref()
-                    .ok_or("Исходные настройки endpoint недоступны")?;
+                    .ok_or("Initial endpoint settings are not available")?;
                 if text.as_bytes() != original {
                     crate::system::fs_utils::guarded_write_file(
                         path,
@@ -497,22 +500,22 @@ fn remove_settings_file(path: &Path) -> Result<(), String> {
                     )?;
                 }
                 if original_is_gateway {
-                    return Err(format!("{}: исходный endpoint локального шлюза восстановлен; автоматическое отключение шлюза отменено", path.display()));
+                    return Err(format!("{}: Original endpoint of local gateway restored; automatic gateway shutdown cancelled", path.display()));
                 }
                 return Ok(());
             }
             // An untouched file retains an exact byte-for-byte rollback, including
             // removal of a file that did not exist before the patch.
             if !crate::system::journal::restore(path)? {
-                return Err("Журнал endpoint исчез; откат отменён".into());
+                return Err("Endpoint journal missing. Rollback canceled.".into());
             }
             return Ok(());
         }
         let snapshots = crate::system::journal::read_modified(path)?
-            .ok_or("Журнал endpoint исчез; откат отменён")?;
+            .ok_or("Endpoint journal missing. Rollback canceled.")?;
         let expected = if let Some(latest) = snapshots.first() {
             let latest = std::str::from_utf8(latest)
-                .map_err(|e| format!("Снимок endpoint не является UTF-8: {e}"))?;
+                .map_err(|e| format!("Endpoint image is not UTF-8: {e}"))?;
             endpoint_value(latest)?
         } else {
             legacy_owned_endpoint(path, original_text.unwrap_or_default())?
@@ -523,7 +526,10 @@ fn remove_settings_file(path: &Path) -> Result<(), String> {
                 .and_then(|v| v.as_str())
                 .is_some_and(super::endpoint_env::is_gateway_endpoint)
             {
-                return Err(format!("{}: пользовательский endpoint локального шлюза сохранён; автоматическое отключение шлюза отменено", path.display()));
+                return Err(format!(
+                    "{}: local gateway user endpoint saved; automatic gateway shutdown cancelled",
+                    path.display()
+                ));
             }
             // Keep provenance for a changed key: otherwise the next rollback
             // could mistake a user-selected daily endpoint for a legacy override.
@@ -548,7 +554,7 @@ fn remove_settings_file(path: &Path) -> Result<(), String> {
             crate::system::journal::retire(path, Some(updated.as_bytes()))?;
         }
         if original_is_gateway {
-            return Err(format!("{}: исходный endpoint локального шлюза восстановлен; автоматическое отключение шлюза отменено", path.display()));
+            return Err(format!("{}: Original endpoint of local gateway restored; automatic gateway shutdown cancelled", path.display()));
         }
         return Ok(());
     }
@@ -560,7 +566,7 @@ fn remove_settings_file(path: &Path) -> Result<(), String> {
             Some(updated.as_bytes()),
         )?;
         crate::net::relay::log_event(&format!(
-            "{}: старый daily-override снят; копия {}",
+            "{}: old daily-override removed; copy of {}",
             path.display(),
             archive.display()
         ));
@@ -580,7 +586,7 @@ fn legacy_owned_endpoint(path: &Path, original: &str) -> Result<Option<serde_jso
         _ => return Ok(None),
     };
     let expected = crate::system::journal::recorded_modified_hash(path)?
-        .ok_or("Журнал endpoint исчез; откат отменён")?;
+        .ok_or("Endpoint journal missing. Rollback canceled.")?;
     for candidate in candidates {
         // Legacy releases only upserted this key. Reproduce those exact bytes
         // and verify their hash, rather than assuming any loopback port is ours.
@@ -598,11 +604,11 @@ fn endpoint_value(text: &str) -> Result<Option<serde_json::Value>, String> {
     let clean = text.trim_start_matches('\u{feff}');
     let clean = if clean.trim().is_empty() { "{}" } else { clean };
     let root = jsonc_parser::cst::CstRootNode::parse(clean, &Default::default())
-        .map_err(|e| format!("settings.json не изменён: {e}"))?;
+        .map_err(|e| format!("settings.json unchanged: {e}"))?;
     let object = root
         .value()
         .and_then(|v| v.as_object())
-        .ok_or("settings.json должен быть объектом")?;
+        .ok_or("settings.json must be an object.")?;
     if object
         .properties()
         .iter()
@@ -610,7 +616,7 @@ fn endpoint_value(text: &str) -> Result<Option<serde_json::Value>, String> {
         .count()
         > 1
     {
-        return Err("Повторный jetski.cloudCodeUrl: неоднозначные настройки сохранены".into());
+        return Err("Repeated jetski.cloudCodeUrl: Ambiguous settings saved".into());
     }
     let value = jsonc_parser::parse_to_serde_value(clean, &Default::default())
         .map_err(|e| e.to_string())?;
@@ -647,7 +653,7 @@ fn replace_endpoint(text: &str, original: Option<&serde_json::Value>) -> Result<
     let object = root
         .value()
         .and_then(|v| v.as_object())
-        .ok_or("settings.json должен быть объектом")?;
+        .ok_or("settings.json must be an object.")?;
     match (object.get(IDE_SETTING), original) {
         (Some(property), Some(value)) => property.set_value(input(value)),
         (None, Some(value)) => {
@@ -679,7 +685,7 @@ fn create_settings_directory(path: &Path) -> Result<(), String> {
                 Ok(meta) => {
                     if !meta.is_dir() || meta.file_type().is_symlink() {
                         return Err(format!(
-                            "{}: каталог настроек должен быть обычным каталогом",
+                            "{}: The settings directory should be a regular directory",
                             ancestor.display()
                         ));
                     }
@@ -695,7 +701,7 @@ fn create_settings_directory(path: &Path) -> Result<(), String> {
             }
             ancestor = ancestor
                 .parent()
-                .ok_or("Не найден родитель каталога настроек")?;
+                .ok_or("No parent of the settings directory found")?;
         }
         if owner.is_none() {
             owner = std::env::var("SUDO_UID")
@@ -727,13 +733,13 @@ fn create_settings_directory(path: &Path) -> Result<(), String> {
             }
         }
         let (uid, gid) =
-            owner.ok_or("Не найден обычный владелец профиля; создание settings.json отменено")?;
+            owner.ok_or("Regular profile owner not found; settings.json creation cancelled")?;
         if !path.exists()
             && missing.is_empty()
             && fs::metadata(parent).map_err(|e| e.to_string())?.uid() != uid
         {
             return Err(format!(
-                "{}: каталог принадлежит другому пользователю; создание settings.json отменено",
+                "{}: directory owned by another user; settings.json creation cancelled",
                 parent.display()
             ));
         }
@@ -741,7 +747,7 @@ fn create_settings_directory(path: &Path) -> Result<(), String> {
             fs::DirBuilder::new()
                 .mode(0o700)
                 .create(directory)
-                .map_err(|e| format!("не создать {}: {e}", directory.display()))?;
+                .map_err(|e| format!("Do not create {}: {e}", directory.display()))?;
             use std::os::unix::fs::OpenOptionsExt;
             let file = fs::OpenOptions::new()
                 .read(true)
@@ -750,7 +756,7 @@ fn create_settings_directory(path: &Path) -> Result<(), String> {
                 .map_err(|e| e.to_string())?;
             if unsafe { libc::fchown(file.as_raw_fd(), uid, gid) } != 0 {
                 return Err(format!(
-                    "Не назначить владельца {}: {}",
+                    "Do not designate the owner of {}: {}",
                     directory.display(),
                     std::io::Error::last_os_error()
                 ));
@@ -759,7 +765,7 @@ fn create_settings_directory(path: &Path) -> Result<(), String> {
         Ok(())
     }
     #[cfg(not(target_os = "macos"))]
-    fs::create_dir_all(parent).map_err(|e| format!("не создать {}: {e}", parent.display()))
+    fs::create_dir_all(parent).map_err(|e| format!("Do not create {}: {e}", parent.display()))
 }
 
 fn remove_legacy_daily(text: &str) -> Result<Option<String>, String> {
@@ -782,7 +788,7 @@ fn remove_legacy_daily(text: &str) -> Result<Option<String>, String> {
     let object = root
         .value()
         .and_then(|v| v.as_object())
-        .ok_or("settings.json должен быть объектом")?;
+        .ok_or("settings.json must be an object.")?;
     if object
         .properties()
         .iter()
@@ -790,7 +796,7 @@ fn remove_legacy_daily(text: &str) -> Result<Option<String>, String> {
         .count()
         != 1
     {
-        return Err("Повторный jetski.cloudCodeUrl: неоднозначные настройки сохранены".into());
+        return Err("Repeated jetski.cloudCodeUrl: Ambiguous settings saved".into());
     }
     if let Some(prop) = object.get(IDE_SETTING) {
         prop.remove();
@@ -817,11 +823,11 @@ fn upsert_key(text: &str, key: &str, value: &str) -> Result<String, String> {
         ..Default::default()
     };
     let root = CstRootNode::parse(if text.trim().is_empty() { "{}" } else { text }, &options)
-        .map_err(|e| format!("settings.json не изменён: {e}"))?;
+        .map_err(|e| format!("settings.json unchanged: {e}"))?;
     let object = root
         .value()
         .and_then(|v| v.as_object())
-        .ok_or("settings.json должен быть объектом")?;
+        .ok_or("settings.json must be an object.")?;
     if object
         .properties()
         .iter()
@@ -829,7 +835,7 @@ fn upsert_key(text: &str, key: &str, value: &str) -> Result<String, String> {
         .count()
         > 1
     {
-        return Err("Повторный ключ endpoint: неоднозначные настройки сохранены".into());
+        return Err("Endpoint Repeat Key: Ambiguous Settings Save".into());
     }
     if let Some(prop) = object.get(key) {
         prop.set_value(value.into());
@@ -1317,7 +1323,7 @@ mod tests {
         );
         fs::write(&path, &live_settings).unwrap();
         let msg = apply_daily_settings(&path).unwrap();
-        assert!(msg.contains("сохранён"), "{msg}");
+        assert!(msg.contains("Preserved"), "{msg}");
         assert_eq!(fs::read_to_string(&path).unwrap(), live_settings);
         assert!(!crate::system::journal::has_record(&path));
 
@@ -1325,7 +1331,7 @@ mod tests {
         // cleanly with journal backup intact.
         drop(listener);
         let msg = apply_daily_settings(&path).unwrap();
-        assert!(msg.contains("недоступный локальный endpoint"), "{msg}");
+        assert!(msg.contains("Inaccessible local endpoint"), "{msg}");
         assert!(fs::read_to_string(&path).unwrap().contains(DAILY_ENDPOINT));
         assert!(crate::system::journal::has_record(&path));
     }

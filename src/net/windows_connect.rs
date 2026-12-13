@@ -203,7 +203,7 @@ fn dial_system(host: &str) -> Result<TcpStream, String> {
             }
             TcpStream::connect_timeout(&address, remaining.min(CONNECT_BUDGET)).ok()
         })
-        .ok_or_else(|| "Назначение недоступно по маршрутам Windows".into())
+        .ok_or_else(|| "Appointment not available on Windows routes".into())
 }
 
 fn on_tunnel(address: Ipv4Addr, tunnel: u32) -> bool {
@@ -218,7 +218,7 @@ fn connect_through_tunnel(
 ) -> Result<TcpStream, String> {
     let remaining = deadline.saturating_duration_since(Instant::now());
     if remaining.is_zero() || !on_tunnel(address, tunnel) {
-        return Err("Нет маршрута к назначению через текущий VPN".into());
+        return Err("There is no route to destination via the current VPN".into());
     }
     let socket =
         Socket::new(Domain::IPV4, Type::STREAM, Some(Protocol::TCP)).map_err(|e| e.to_string())?;
@@ -228,7 +228,7 @@ fn connect_through_tunnel(
         .connect_timeout(&target, remaining.min(CONNECT_BUDGET))
         .map_err(|e| e.to_string())?;
     if !on_tunnel(address, tunnel) {
-        return Err("Маршрут через VPN изменился во время подключения".into());
+        return Err("VPN route changed during connection".into());
     }
     Ok(socket.into())
 }
@@ -313,8 +313,7 @@ fn verify_then_connect(
 }
 
 fn dial_vpn(host: &str) -> Result<TcpStream, String> {
-    let tunnel =
-        egress::windows_vpn_route().ok_or("Нет подтверждённого системного маршрута VPN")?;
+    let tunnel = egress::windows_vpn_route().ok_or("There is no confirmed VPN system route")?;
     // Setup already found these addresses through the system route. They still
     // need a fresh TLS probe bound to the current tunnel before use.
     let ranked_deadline = Instant::now() + RANKED_PROBE_BUDGET;
@@ -377,7 +376,7 @@ fn dial_vpn(host: &str) -> Result<TcpStream, String> {
             return Ok(stream);
         }
     }
-    Err("Проверенное назначение через VPN недоступно".into())
+    Err("Verified appointment via VPN is not available".into())
 }
 
 fn read_request(stream: &mut TcpStream) -> io::Result<(Option<Request>, Vec<u8>)> {
@@ -480,7 +479,7 @@ pub fn listen(browser: bool) -> io::Result<u16> {
                             dial_destination(host, blocked, &dial_system, &dial_vpn)
                         };
                         if let Err(error) = handle(stream, port, &dial) {
-                            relay::log_event(&format!("Локальный CONNECT: {error}"));
+                            relay::log_event(&format!("Local Connett: {error}"));
                         }
                         workers.fetch_sub(1, Ordering::Relaxed);
                     })

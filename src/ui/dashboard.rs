@@ -114,10 +114,7 @@ pub fn banner() {
     println!(
         "{}{}\n",
         style::INDENT,
-        paint(
-            Tone::Muted,
-            "Открытая утилита обхода блокировок с чистым откатом"
-        )
+        paint(Tone::Muted, "Open-source bypass with rollback")
     );
 }
 
@@ -149,7 +146,7 @@ pub fn print_dashboard() {
     let status = get_quick_status();
     let problem_files = problematic_target_files(&status);
     let cli = if status.cli_status.is_none() && !status.cli_launchers.is_empty() {
-        (Tone::Warn, "Нужна проверка".to_owned())
+        (Tone::Warn, "I need a check.".to_owned())
     } else {
         component_status(status.cli_status, problem_files.cli.as_deref())
     };
@@ -179,14 +176,14 @@ pub fn print_dashboard() {
     let core = component_status(status.core_status, problem_files.core.as_deref());
     let ide = ide_display_status(&status, problem_files.ide.as_deref());
     let rows = [
-        row("Обход", network),
-        row("Фоновая служба", (service.0, &service.1)),
+        row("Bypass", network),
+        row("Background service", (service.0, &service.1)),
         row("Antigravity", (core.0, &core.1)),
         row("Antigravity IDE", (ide.0, &ide.1)),
         row("Antigravity CLI", (cli.0, &cli.1)),
-        row("Модель (журнал)", (model_tone, model.label())),
+        row("Model (log)", (model_tone, model.label())),
     ];
-    style::panel("Текущий статус", &rows);
+    style::panel("Current status", &rows);
     println!();
 }
 
@@ -202,19 +199,20 @@ fn service_status(
     now_ms: u64,
 ) -> (Tone, String) {
     match running {
-        None => (Tone::Warn, "Не удалось проверить".into()),
-        Some(false) if bypass_on => (Tone::Warn, "Не запущена — выберите пункт 1".into()),
-        Some(false) => (Tone::Muted, "Выключена".into()),
+        None => (Tone::Warn, "I couldn't check it.".into()),
+        Some(false) if bypass_on => (Tone::Warn, "Not running - select item 1".into()),
+        Some(false) => (Tone::Muted, "Turned off.".into()),
         Some(true) if matches_current == Some(false) => {
-            (Tone::Warn, "Работает (устаревшая версия — пункт 1)".into())
+            (Tone::Warn, "Works (outdated version - paragraph 1)".into())
         }
-        Some(true) if relay_ready == Some(false) => {
-            (Tone::Warn, "Запущена, но не отвечает — пункт 1".into())
-        }
+        Some(true) if relay_ready == Some(false) => (
+            Tone::Warn,
+            "Launched but not responding - paragraph 1".into(),
+        ),
         Some(true) => {
-            let mut parts = vec!["Работает".to_owned()];
+            let mut parts = vec!["Running".to_owned()];
             if let Some(stats) = stats {
-                let forms = ["ответ", "ответа", "ответов"];
+                let forms = ["response", "responses"];
                 parts.push(format!(
                     "{} {}",
                     stats.answered,
@@ -223,7 +221,7 @@ fn service_status(
             }
             if let Some((_, Some(switched))) = web {
                 let seconds = now_ms.saturating_sub(switched) / 1000;
-                parts.push(format!("VPN переключён {}", style::ago(seconds)));
+                parts.push(format!("VPN switched {}", style::ago(seconds)));
             }
             (Tone::Ok, parts.join(" · "))
         }
@@ -243,7 +241,7 @@ fn network_status(
     relay_ready: Option<bool>,
 ) -> Status {
     if hosts_has_google_ip {
-        return (Tone::Error, "Утечка: прямой IP Google в hosts — пункт 1");
+        return (Tone::Error, "Leakage: Google's direct IP to hosts - item 1");
     }
     let full_agent = crate::net::provider::NRPT_AGENT.len();
     match hosts_count {
@@ -251,25 +249,28 @@ fn network_status(
             if count == full_agent || (primary_skipped_complete && count + 1 == full_agent) =>
         {
             if relay_ready == Some(false) || service_running == Some(false) {
-                return (Tone::Warn, "Частично (служба не отвечает — пункт 1)");
+                return (
+                    Tone::Warn,
+                    "Partially (Service does not respond - paragraph 1)",
+                );
             }
             if service_running.is_none() && relay_ready != Some(true) {
-                return (Tone::Warn, "Не удалось проверить фоновую службу");
+                return (Tone::Warn, "Failed to check the background service");
             }
-            return (Tone::Ok, "Включён");
+            return (Tone::Ok, "Enabled");
         }
-        Some(count) if count > 0 => return (Tone::Warn, "Включён не полностью"),
-        None => return (Tone::Warn, "Не удалось проверить системный список адресов"),
+        Some(count) if count > 0 => return (Tone::Warn, "Not fully included."),
+        None => return (Tone::Warn, "Failed to check the system address list"),
         _ => {}
     }
     match (rules, service_running) {
-        (_, None) => (Tone::Warn, "Не удалось проверить фоновую службу"),
+        (_, None) => (Tone::Warn, "Failed to check the background service"),
         (count, _) if count > 0 && relay_ready == Some(false) => {
-            (Tone::Warn, "Служба не отвечает — пункт 1")
+            (Tone::Warn, "Service not responding - paragraph 1")
         }
-        (count, _) if count > 0 => (Tone::Warn, "Нужна проверка"),
-        (_, Some(true)) => (Tone::Warn, "Нужна проверка"),
-        _ => (Tone::Muted, "Выключен"),
+        (count, _) if count > 0 => (Tone::Warn, "I need a check."),
+        (_, Some(true)) => (Tone::Warn, "I need a check."),
+        _ => (Tone::Muted, "Turned off."),
     }
 }
 
@@ -285,37 +286,37 @@ mod tests {
         let mut status = SystemComponentsStatus::default();
         assert_eq!(
             ide_display_status(&status, None),
-            (Tone::Muted, "Не найдена".into())
+            (Tone::Muted, "Not found".into())
         );
 
         status.ide_installations.push(PathBuf::from("/ide"));
         assert_eq!(
             ide_display_status(&status, None),
-            (Tone::Ok, "Установлена".into())
+            (Tone::Ok, "Installed".into())
         );
 
         status.ide_status = Some(BinaryState::Stock);
         assert_eq!(
             ide_display_status(&status, None),
-            (Tone::Warn, "Не настроено".into())
+            (Tone::Warn, "Not in the mood.".into())
         );
 
         status.ide_status = Some(BinaryState::Patched);
         assert_eq!(
             ide_display_status(&status, None),
-            (Tone::Ok, "Настроено".into())
+            (Tone::Ok, "Set up.".into())
         );
 
         status.ide_status = Some(BinaryState::Unknown);
         assert_eq!(
             ide_display_status(&status, Some("extension.js")),
-            (Tone::Warn, "Не поддерживается (extension.js)".into())
+            (Tone::Warn, "Not supported (extension.js)".into())
         );
 
         status.ide_status = Some(BinaryState::PartiallyPatched);
         assert_eq!(
             ide_display_status(&status, Some("main.js")),
-            (Tone::Warn, "Настроено частично (main.js)".into())
+            (Tone::Warn, "Partially configured (main.js)".into())
         );
 
         status
@@ -323,7 +324,7 @@ mod tests {
             .push(PathBuf::from("/ide"));
         assert_eq!(
             ide_display_status(&status, Some("extension.js")),
-            (Tone::Warn, "Переустановите Antigravity IDE".into())
+            (Tone::Warn, "Reinstall Antigravity IDE".into())
         );
     }
 
@@ -331,19 +332,19 @@ mod tests {
     fn component_status_distinguishes_unknown_from_partial_patch_with_filename() {
         assert_eq!(
             component_status(Some(BinaryState::Unknown), Some("extension.js")),
-            (Tone::Warn, "Не поддерживается (extension.js)".into())
+            (Tone::Warn, "Not supported (extension.js)".into())
         );
         assert_eq!(
             component_status(Some(BinaryState::Unknown), None),
-            (Tone::Warn, "Версия не поддерживается".into())
+            (Tone::Warn, "Version not supported".into())
         );
         assert_eq!(
             component_status(Some(BinaryState::PartiallyPatched), Some("agy")),
-            (Tone::Warn, "Настроено частично (agy)".into())
+            (Tone::Warn, "Partially configured (agy)".into())
         );
         assert_eq!(
             component_status(Some(BinaryState::PartiallyPatched), None),
-            (Tone::Warn, "Настроено частично — пункт 1/6".into())
+            (Tone::Warn, "Partially configured - paragraph 1/6".into())
         );
     }
 
@@ -367,7 +368,7 @@ mod tests {
             ),
             (
                 Tone::Ok,
-                "Работает · 128 ответов · VPN переключён 5 мин назад".into()
+                "Running · 128 responses · VPN switched 5 minutes ago".into()
             )
         );
         assert_eq!(
@@ -380,7 +381,7 @@ mod tests {
                 Some((false, None)),
                 now
             ),
-            (Tone::Ok, "Работает".into())
+            (Tone::Ok, "Running".into())
         );
         assert_eq!(
             service_status(
@@ -392,7 +393,7 @@ mod tests {
                 None,
                 now
             ),
-            (Tone::Warn, "Работает (устаревшая версия — пункт 1)".into())
+            (Tone::Warn, "Works (outdated version - paragraph 1)".into())
         );
         assert_eq!(
             service_status(
@@ -404,7 +405,10 @@ mod tests {
                 None,
                 now
             ),
-            (Tone::Warn, "Запущена, но не отвечает — пункт 1".into())
+            (
+                Tone::Warn,
+                "Launched but not responding - paragraph 1".into()
+            )
         );
         assert_eq!(
             service_status(
@@ -421,7 +425,7 @@ mod tests {
         );
         assert_eq!(
             service_status(Some(false), None, None, false, stats, None, now),
-            (Tone::Muted, "Выключена".into())
+            (Tone::Muted, "Turned off.".into())
         );
         assert_eq!(
             service_status(None, None, None, true, None, None, now).0,
@@ -435,7 +439,7 @@ mod tests {
         // #99: direct Google IP in hosts must always be red error, even when service is healthy.
         assert_eq!(
             network_status(30, Some(true), Some(complete), true, false, Some(true)),
-            (Tone::Error, "Утечка: прямой IP Google в hosts — пункт 1")
+            (Tone::Error, "Leakage: Google's direct IP to hosts - item 1")
         );
         assert!(hosts_have_google_ip(&[(
             "cloudcode-pa.googleapis.com".into(),
@@ -449,22 +453,28 @@ mod tests {
         // #91: dead or unresponsive service must never show green even with 4 hosts entries.
         assert_eq!(
             network_status(30, Some(false), Some(complete), false, false, Some(false)),
-            (Tone::Warn, "Частично (служба не отвечает — пункт 1)")
+            (
+                Tone::Warn,
+                "Partially (Service does not respond - paragraph 1)"
+            )
         );
         assert_eq!(
             network_status(30, Some(true), Some(complete), false, false, Some(false)),
-            (Tone::Warn, "Частично (служба не отвечает — пункт 1)")
+            (
+                Tone::Warn,
+                "Partially (Service does not respond - paragraph 1)"
+            )
         );
         assert_eq!(
             network_status(0, None, Some(complete), false, false, None),
-            (Tone::Warn, "Не удалось проверить фоновую службу")
+            (Tone::Warn, "Failed to check the background service")
         );
 
         // Healthy complete bypass (all 4 hosts or 3 non-primary hosts in daily mode) + ready relay.
         for rules in [0, 1, 30] {
             assert_eq!(
                 network_status(rules, Some(true), Some(complete), false, false, Some(true)),
-                (Tone::Ok, "Включён")
+                (Tone::Ok, "Enabled")
             );
             assert_eq!(
                 network_status(
@@ -475,34 +485,34 @@ mod tests {
                     true,
                     Some(true)
                 ),
-                (Tone::Ok, "Включён")
+                (Tone::Ok, "Enabled")
             );
             assert_eq!(
                 network_status(rules, Some(true), Some(1), false, false, Some(true)),
-                (Tone::Warn, "Включён не полностью")
+                (Tone::Warn, "Not fully included.")
             );
             assert_eq!(
                 network_status(rules, Some(true), None, false, false, Some(true)).1,
-                "Не удалось проверить системный список адресов"
+                "Failed to check the system address list"
             );
         }
         assert_eq!(
             network_status(0, Some(false), Some(0), false, false, None),
-            (Tone::Muted, "Выключен")
+            (Tone::Muted, "Turned off.")
         );
         assert_eq!(
             network_status(10, Some(true), Some(0), false, false, Some(false)),
-            (Tone::Warn, "Служба не отвечает — пункт 1")
+            (Tone::Warn, "Service not responding - paragraph 1")
         );
         for (rules, service) in [(1, Some(true)), (0, Some(true)), (1, Some(false))] {
             assert_eq!(
                 network_status(rules, service, Some(0), false, false, Some(true)),
-                (Tone::Warn, "Нужна проверка")
+                (Tone::Warn, "I need a check.")
             );
         }
         assert_eq!(
             network_status(1, None, Some(0), false, false, None).1,
-            "Не удалось проверить фоновую службу"
+            "Failed to check the background service"
         );
     }
 }
@@ -512,34 +522,34 @@ fn ide_display_status(
     problem_file: Option<&str>,
 ) -> (Tone, String) {
     if !status.incomplete_ide_installations.is_empty() {
-        (Tone::Warn, "Переустановите Antigravity IDE".into())
+        (Tone::Warn, "Reinstall Antigravity IDE".into())
     } else if let Some(state) = status.ide_status {
         component_status(Some(state), problem_file)
     } else if !status.ide_installations.is_empty() {
-        (Tone::Ok, "Установлена".into())
+        (Tone::Ok, "Installed".into())
     } else {
-        (Tone::Muted, "Не найдена".into())
+        (Tone::Muted, "Not found".into())
     }
 }
 
 fn component_status(status: Option<BinaryState>, problem_file: Option<&str>) -> (Tone, String) {
     match status {
-        Some(BinaryState::Patched) => (Tone::Ok, "Настроено".into()),
-        Some(BinaryState::Stock) => (Tone::Warn, "Не настроено".into()),
+        Some(BinaryState::Patched) => (Tone::Ok, "Set up.".into()),
+        Some(BinaryState::Stock) => (Tone::Warn, "Not in the mood.".into()),
         Some(BinaryState::Unknown) => match problem_file {
             Some(file) => (
                 Tone::Warn,
-                format!("Не поддерживается ({})", style::fit(file, 28)),
+                format!("Not supported ({})", style::fit(file, 28)),
             ),
-            None => (Tone::Warn, "Версия не поддерживается".into()),
+            None => (Tone::Warn, "Version not supported".into()),
         },
         Some(BinaryState::PartiallyPatched) => match problem_file {
             Some(file) => (
                 Tone::Warn,
-                format!("Настроено частично ({})", style::fit(file, 28)),
+                format!("Partially configured ({})", style::fit(file, 28)),
             ),
-            None => (Tone::Warn, "Настроено частично — пункт 1/6".into()),
+            None => (Tone::Warn, "Partially configured - paragraph 1/6".into()),
         },
-        None => (Tone::Muted, "Не найдено".into()),
+        None => (Tone::Muted, "Not found".into()),
     }
 }

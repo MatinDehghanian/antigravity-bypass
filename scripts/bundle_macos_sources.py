@@ -40,15 +40,15 @@ def bundle(payload):
 set -euo pipefail
 export PATH="/usr/bin:/bin:/usr/sbin:/sbin${PATH:+:$PATH}"
 if [[ "$(uname -s)" != Darwin ]]; then
-  printf '%s\n' 'Этот скрипт предназначен для macOS.' >&2
+  printf '%s\n' 'This script runs on macOS.' >&2
   exit 1
 fi
-case "$(uname -m)" in arm64|x86_64) ;; *) printf '%s\n' 'Архитектура не поддерживается.' >&2; exit 1 ;; esac
+case "$(uname -m)" in arm64|x86_64) ;; *) printf '%s\n' 'Unsupported architecture.' >&2; exit 1 ;; esac
 if [[ "$(id -u)" == 0 ]]; then
   if [[ "${SUDO_UID:-}" =~ ^[1-9][0-9]*$ ]]; then
     exec /usr/bin/sudo -H -u "#$SUDO_UID" -- /bin/bash "${BASH_SOURCE[0]}" "$@"
   fi
-  printf '%s\n' 'Запустите скрипт без sudo. Движок сам запросит права при необходимости.' >&2
+  printf '%s\n' 'Run this script as your regular user, without sudo. The tool will request administrator privileges if needed.' >&2
   exit 1
 fi
 umask 077
@@ -61,7 +61,7 @@ if [[ -x "$engine" && -f "$hash_file" ]]; then
   if [[ "$actual_hash" == "$expected_hash" ]]; then exec "$engine" "$@"; fi
 fi
 if ! xcode-select -p >/dev/null 2>&1; then
-  printf '%s\n' 'Нужны инструменты разработчика Apple. Выполните xcode-select --install, завершите установку и повторите запуск.' >&2
+  printf '%s\n' 'Install the Apple developer tools with xcode-select --install, then rerun the script.' >&2
   exit 1
 fi
 cargo_bin="$(command -v cargo || true)"
@@ -73,7 +73,7 @@ if [[ -z "$cargo_bin" ]]; then
   fi
 fi
 if [[ -z "$cargo_bin" ]]; then
-  printf '%s\n' 'Нужен Rust: установите его по инструкции https://rust-lang.org/tools/install/ и повторите запуск.' >&2
+  printf '%s\n' 'Install Rust from https://rust-lang.org/tools/install/ and rerun the script.' >&2
   exit 1
 fi
 mkdir -p -- "$cache_dir"
@@ -87,12 +87,12 @@ base64 -D <<'ANTIGRAVITY_SOURCES' > "$work_dir/sources.tar.gz"
 ANTIGRAVITY_SOURCES
 archive_hash="$(shasum -a 256 < "$work_dir/sources.tar.gz" | awk '{print $1}')"
 if [[ "$archive_hash" != '@DIGEST@' ]]; then
-  printf '%s\n' 'Исходники повреждены; сборка отменена. Скопируйте скрипт заново.' >&2
+  printf '%s\n' 'The source files are corrupted. Download the script again.' >&2
   exit 1
 fi
 mkdir -- "$work_dir/source"
 tar -xzf "$work_dir/sources.tar.gz" -C "$work_dir/source"
-printf '%s\n' 'Собираю движок из включённых исходников. При первом запуске потребуется интернет для зависимостей Rust.' >&2
+printf '%s\n' 'Building from bundled sources. The first run needs internet access to download Rust dependencies.' >&2
 "$cargo_bin" build --release --locked --bin antigravity-bypass-russia --manifest-path "$work_dir/source/Cargo.toml" --target-dir "$cache_dir/target"
 cp -- "$cache_dir/target/release/antigravity-bypass-russia" "$work_dir/engine"
 chmod 700 "$work_dir/engine"

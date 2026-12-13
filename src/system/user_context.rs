@@ -26,13 +26,13 @@ fn take_handoff(arguments: Vec<OsString>) -> Result<(Vec<OsString>, Handoff), St
                 .replace(text[ORIGIN_PROCESS.len()..].into())
                 .is_some()
             {
-                return Err("Повторный контекст пользователя".into());
+                return Err("Repeated user context".into());
             }
         } else if index != 0 && text.starts_with(ORIGIN_PATH) {
             // Keep Windows PATH as native UTF-16, including non-Unicode spelling.
             let value = strip_os_prefix(&arg, ORIGIN_PATH);
             if handoff.path.replace(value).is_some() {
-                return Err("Повторный PATH пользователя".into());
+                return Err("Repeated user PATH".into());
             }
         } else if index != 0 && text.starts_with(ORIGIN_UID) {
             if handoff
@@ -40,7 +40,7 @@ fn take_handoff(arguments: Vec<OsString>) -> Result<(Vec<OsString>, Handoff), St
                 .replace(text[ORIGIN_UID.len()..].into())
                 .is_some()
             {
-                return Err("Повторный UID пользователя".into());
+                return Err("Repeated user UID".into());
             }
         } else {
             public.push(arg);
@@ -67,7 +67,7 @@ pub fn initialize() -> Result<(), String> {
     #[cfg(unix)]
     {
         if handoff.process.is_some() || handoff.path.is_some() {
-            return Err("Контекст Windows не поддерживается на Unix".into());
+            return Err("Windows Context is not supported on Unix".into());
         }
         if requires_profile(&arguments) || handoff.uid.is_some() {
             unix::initialize(handoff.uid.as_deref())?;
@@ -75,7 +75,7 @@ pub fn initialize() -> Result<(), String> {
     }
     ARGUMENTS
         .set(arguments)
-        .map_err(|_| "Контекст уже настроен".to_string())
+        .map_err(|_| "The context is already set up.".to_string())
 }
 
 #[cfg(any(unix, test))]
@@ -194,10 +194,10 @@ mod windows {
         let mut value = std::ptr::null_mut();
         let code = unsafe { SHGetKnownFolderPath(id, 0x4000, token, &mut value) }; // KF_FLAG_DONT_VERIFY
         if code < 0 {
-            return Err(format!("Каталог профиля: HRESULT {code:#x}"));
+            return Err(format!("Profile directory: HRESULT {code:#x}"));
         }
         if value.is_null() {
-            return Err("Пустой каталог профиля".into());
+            return Err("Empty profile catalogue".into());
         }
         let mut length = 0;
         while unsafe { *value.add(length) } != 0 {
@@ -210,7 +210,7 @@ mod windows {
             CoTaskMemFree(value.cast());
         }
         if !path.is_absolute() {
-            return Err("Каталог профиля не абсолютный".into());
+            return Err("Profile directory is not absolute".into());
         }
         Ok(path)
     }
@@ -221,7 +221,7 @@ mod windows {
             GetTokenInformation(token, 1, std::ptr::null_mut(), 0, &mut size);
         }
         if size == 0 || size > 64 * 1024 {
-            return Err("Некорректный токен пользователя".into());
+            return Err("Incorrect user token".into());
         }
         // Pointer alignment is required by TOKEN_USER, whose first field is a SID pointer.
         let mut info = vec![0usize; (size as usize).div_ceil(std::mem::size_of::<usize>())];
@@ -252,17 +252,15 @@ mod windows {
     }
 
     fn parse_process(value: &str) -> Result<(u32, u64), String> {
-        let (pid, time) = value
-            .split_once(':')
-            .ok_or("Некорректный процесс инициатора")?;
+        let (pid, time) = value.split_once(':').ok_or("Incorrect initiator process")?;
         let pid = pid
             .parse::<u32>()
-            .map_err(|_| "Некорректный PID инициатора")?;
+            .map_err(|_| "Incorrect PID of the initiator")?;
         let time = time
             .parse::<u64>()
-            .map_err(|_| "Некорректное время процесса инициатора")?;
+            .map_err(|_| "Incorrect time of the initiator process")?;
         if pid == 0 || time == 0 {
-            return Err("Пустой процесс инициатора".into());
+            return Err("Empty initiator process".into());
         }
         Ok((pid, time))
     }
@@ -287,20 +285,20 @@ mod windows {
 
     fn initialize_checked(handoff: &Handoff, elevated: bool) -> Result<(), String> {
         if handoff.uid.is_some() {
-            return Err("UID macOS не поддерживается на Windows".into());
+            return Err("UID macOS is not supported on Windows".into());
         }
         let Some(origin) = &handoff.process else {
             if handoff.path.is_some() {
-                return Err("PATH передан без процесса инициатора".into());
+                return Err("PATH transmitted without an initiator process".into());
             }
             return Ok(());
         };
         if !elevated {
-            return Err("Контекст инициатора требует повышения прав".into());
+            return Err("Context of the initiator requires increased rights".into());
         }
         let (pid, expected_time) = parse_process(origin)?;
         if pid == std::process::id() {
-            return Err("Инициатор не может быть текущим процессом".into());
+            return Err("The initiator cannot be an ongoing process.".into());
         }
         let raw = unsafe {
             OpenProcess(
@@ -311,7 +309,7 @@ mod windows {
         };
         if raw.is_null() {
             return Err(format!(
-                "Процесс инициатора: {}",
+                "Initiator process: {}",
                 std::io::Error::last_os_error()
             ));
         }
@@ -319,31 +317,34 @@ mod windows {
         if unsafe { WaitForSingleObject(process.0, 0) } != WAIT_TIMEOUT
             || creation_time(process.0)? != expected_time
         {
-            return Err("Процесс инициатора завершён или PID использован повторно".into());
+            return Err("Initiator process completed or PID reused".into());
         }
         if !same_image(
             &process_image(process.0)?,
             &std::env::current_exe().map_err(|e| e.to_string())?,
         ) {
-            return Err("Процесс инициатора принадлежит другой программе".into());
+            return Err("The initiator process belongs to another program.".into());
         }
         let mut raw = std::ptr::null_mut();
         if unsafe { OpenProcessToken(process.0, 0x0008 | 0x0004, &mut raw) } == 0 {
             // TOKEN_QUERY | TOKEN_IMPERSONATE
             return Err(format!(
-                "Токен инициатора: {}",
+                "Initiator token: {}",
                 std::io::Error::last_os_error()
             ));
         }
         let token = Handle(raw);
         let user = token_user(token.0)?;
-        let path = handoff.path.as_ref().ok_or("Не передан PATH инициатора")?;
+        let path = handoff
+            .path
+            .as_ref()
+            .ok_or("Not handed over by the initiator's PATH")?;
         std::env::set_var("USERPROFILE", &user.profile);
         std::env::set_var("LOCALAPPDATA", &user.local);
         std::env::set_var("APPDATA", &user.roaming);
         std::env::set_var("PATH", path);
         USER.set(user)
-            .map_err(|_| "Пользователь уже настроен".to_string())
+            .map_err(|_| "The user is already configured".to_string())
     }
 
     pub fn elevation_arguments() -> Result<Vec<OsString>, String> {
@@ -466,7 +467,7 @@ mod windows {
             foreign.process = Some(std::env::var("ABR_TEST_OTHER_IMAGE").unwrap());
             assert!(initialize_checked(&foreign, true)
                 .unwrap_err()
-                .contains("другой программе"));
+                .contains("program"));
             let mut absent = handoff.clone();
             absent.process = Some(format!("{}:1", u32::MAX));
             assert!(initialize_checked(&absent, true).is_err());
@@ -547,12 +548,12 @@ mod windows {
 #[cfg(any(unix, test))]
 fn parse_valid_uid(raw: &str) -> Result<u32, String> {
     if raw.is_empty() || !raw.bytes().all(|b| b.is_ascii_digit()) {
-        return Err("Некорректный UID инициатора".into());
+        return Err("Incorrect UID of the initiator".into());
     }
     raw.parse::<u32>()
         .ok()
         .filter(|&id| id != 0 && id != u32::MAX)
-        .ok_or_else(|| "Некорректный UID инициатора".into())
+        .ok_or_else(|| "Incorrect UID of the initiator".into())
 }
 
 /// Resolve the originating Unix user ID with strict trust priority:
@@ -573,11 +574,11 @@ fn select_uid(
 ) -> Result<u32, String> {
     if !elevated {
         if handed.is_some() {
-            return Err("UID инициатора требует повышения прав".into());
+            return Err("The initiator’s UID calls for increased rights".into());
         }
         return (real != 0 && real != u32::MAX)
             .then_some(real)
-            .ok_or_else(|| "Не найден пользователь".into());
+            .ok_or_else(|| "No user found.".into());
     }
     if let Some(uid) = sudo.or(pkexec) {
         return parse_valid_uid(uid);
@@ -590,7 +591,7 @@ fn select_uid(
     }
     console
         .filter(|&id| id != 0 && id != u32::MAX)
-        .ok_or_else(|| "Не найден пользователь; запускайте утилиту из своей сессии".into())
+        .ok_or_else(|| "No user found; run the utility from your session".into())
 }
 
 #[cfg(any(unix, test))]
@@ -600,7 +601,7 @@ fn home_for_uid(
 ) -> Result<PathBuf, String> {
     let path = lookup(uid)?;
     if !path.is_absolute() {
-        return Err("Домашний каталог не абсолютный".into());
+        return Err("Home directory is not absolute".into());
     }
     Ok(path)
 }
@@ -637,12 +638,12 @@ mod unix {
             }
             if code != 0 {
                 return Err(format!(
-                    "Профиль UID {uid}: {}",
+                    "Profile of UID {uid}: {}",
                     std::io::Error::from_raw_os_error(code)
                 ));
             }
             if result.is_null() || entry.pw_dir.is_null() {
-                return Err(format!("Профиль UID {uid} не найден"));
+                return Err(format!("{uid} UID profile not found"));
             }
             let path = PathBuf::from(std::ffi::OsStr::from_bytes(
                 unsafe { CStr::from_ptr(entry.pw_dir) }.to_bytes(),
@@ -656,19 +657,15 @@ mod unix {
         let elevated = unsafe { libc::geteuid() } == 0;
         let sudo = std::env::var("SUDO_UID").ok();
         let pkexec = std::env::var("PKEXEC_UID").ok();
-        let console = if elevated
-            && sudo.is_none()
-            && pkexec.is_none()
-            && handed.is_none()
-            && real == 0
-        {
-            std::fs::metadata("/dev/console").ok().map(|m| {
-                use std::os::unix::fs::MetadataExt;
-                m.uid()
-            })
-        } else {
-            None
-        };
+        let console =
+            if elevated && sudo.is_none() && pkexec.is_none() && handed.is_none() && real == 0 {
+                std::fs::metadata("/dev/console").ok().map(|m| {
+                    use std::os::unix::fs::MetadataExt;
+                    m.uid()
+                })
+            } else {
+                None
+            };
         select_uid(
             real,
             elevated,
@@ -683,7 +680,7 @@ mod unix {
         let home = origin_uid(handed).and_then(account_home);
         let result = home.clone();
         HOME.set(home)
-            .map_err(|_| "Профиль уже настроен".to_string())?;
+            .map_err(|_| "Profile is already set up".to_string())?;
         result.map(|_| ())
     }
     pub fn home() -> Result<PathBuf, String> {

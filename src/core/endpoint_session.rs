@@ -19,7 +19,7 @@ fn user_id() -> Result<String, String> {
         .map_err(|e| e.to_string())?
         .uid();
     if uid == 0 {
-        return Err("Не найден пользователь GUI для настройки endpoint".into());
+        return Err("No GUI user found to configure endpoint".into());
     }
     Ok(uid.to_string())
 }
@@ -40,7 +40,7 @@ pub(super) fn read() -> Result<Option<String>, String> {
     if out.status.code() == Some(1) && out.stderr.is_empty() {
         return Ok(None);
     }
-    Err("Не удалось прочитать CLOUD_CODE_URL сессии GUI".into())
+    Err("Can't read the CLOUD_CODE_URL of the GUI session".into())
 }
 pub(super) fn write(value: Option<&str>) -> Result<(), String> {
     let out = match value {
@@ -48,7 +48,7 @@ pub(super) fn write(value: Option<&str>) -> Result<(), String> {
         None => command(&["unsetenv", "CLOUD_CODE_URL"]),
     }?;
     if !out.status.success() || read()?.as_deref() != value {
-        return Err("Не удалось настроить CLOUD_CODE_URL сессии GUI".into());
+        return Err("Failed to configure CLOUD_CODE_URL GUI sessions".into());
     }
     Ok(())
 }
@@ -57,7 +57,7 @@ fn load() -> Result<Option<Backup>, String> {
         Ok(bytes) => {
             let backup: Backup = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
             if !super::endpoint_env::is_gateway_endpoint(&backup.modified) {
-                return Err("Некорректная копия endpoint".into());
+                return Err("Incorrect copy of endpoint".into());
             }
             Ok(Some(backup))
         }
@@ -71,7 +71,7 @@ pub fn restore() -> Result<(), String> {
         if current.as_ref() == Some(&backup.modified) {
             write(backup.original.as_deref())?;
         } else if current != backup.original && current.is_some() {
-            return Err("Endpoint сессии изменён; копия сохранена".into());
+            return Err("Endpoint session modified; copy saved".into());
         }
         crate::system::journal::restore(&agent_path())?;
         fs::remove_file(backup_path()).map_err(|e| e.to_string())?;

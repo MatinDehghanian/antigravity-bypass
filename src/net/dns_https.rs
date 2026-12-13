@@ -35,7 +35,7 @@ fn source_address(if_index: u32) -> Result<Option<IpAddr>, String> {
     socket.connect("8.8.8.8:443").map_err(|e| e.to_string())?;
     let ip = socket.local_addr().map_err(|e| e.to_string())?.ip();
     if ip.is_unspecified() {
-        Err("DoH: исходящий адрес не определён".into())
+        Err("DoH: Outgoing address undefined".into())
     } else {
         Ok(Some(ip))
     }
@@ -61,10 +61,12 @@ fn http_client(provider: &DohProvider, source: Option<IpAddr>) -> Result<Client,
 fn build_http_client(provider: &DohProvider, source: Option<IpAddr>) -> Result<Client, String> {
     let url = reqwest::Url::parse(&provider.url).map_err(|e| e.to_string())?;
     if url.scheme() != "https" || !url.username().is_empty() || url.password().is_some() {
-        return Err("DoH требует HTTPS без credentials".into());
+        return Err("DoH requires HTTPS without credentials".into());
     }
-    let host = url.host_str().ok_or("DoH: отсутствует hostname")?;
-    let port = url.port_or_known_default().ok_or("DoH: отсутствует порт")?;
+    let host = url.host_str().ok_or("DoH: There is no hostname")?;
+    let port = url
+        .port_or_known_default()
+        .ok_or("DoH: No port available")?;
     let mut builder = Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
@@ -102,12 +104,12 @@ pub(super) fn query_vpn_bootstrap(
         matches!(ip, IpAddr::V4(address) if super::egress::windows_ipv4_route(*address) == Some(tunnel))
     });
     if pinned.bootstrap.is_empty() {
-        return Err("DoH: для bootstrap нет маршрута через текущий VPN".into());
+        return Err("DoH: There is no route for bootstrap through the current VPN".into());
     }
 
     // Use the VPN source address on a fresh client and explicit bootstrap IPs.
     // In particular, never invoke the ordinary system-DNS retry here.
-    let source = source_address(tunnel)?.ok_or("DoH: не найден адрес интерфейса VPN")?;
+    let source = source_address(tunnel)?.ok_or("DoH: No VPN interface address found")?;
     let client = build_http_client(&pinned, Some(source))?;
     exchange_until(&client, &pinned.url, packet, deadline)
 }
@@ -401,7 +403,7 @@ fn race_exchanges(
         // A bootstrap result can arrive after the system attempt. Tagging the
         // source keeps diagnostics correct regardless of completion order.
         Err(format!(
-            "bootstrap: {}; через системный DNS: {}",
+            "bootstrap: {}; via system DNS: {}",
             bootstrap_error.as_deref().unwrap_or(timeout),
             system_error.as_deref().unwrap_or(timeout)
         ))
@@ -447,10 +449,10 @@ fn validate_answer(
         .trim()
         .eq_ignore_ascii_case("application/dns-message")
     {
-        return Err("DoH: неверный Content-Type".into());
+        return Err("DoH: Wrong Content-Type".into());
     }
     if body.len() > 65_535 || !client::response_matches(query, body) {
-        return Err("DoH: ответ не соответствует DNS-запросу".into());
+        return Err("DoH: The answer does not match the DNS query".into());
     }
     Ok(())
 }
@@ -712,7 +714,7 @@ mod tests {
         .unwrap_err();
         assert_eq!(
             error,
-            "bootstrap: BOOTSTRAP_FAILURE; через системный DNS: SYSTEM_FAILURE"
+            "bootstrap: BOOTSTRAP_FAILURE; via system DNS: SYSTEM_FAILURE"
         );
     }
 

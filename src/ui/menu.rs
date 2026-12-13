@@ -117,7 +117,7 @@ mod setup_tests {
         let error = configure_connection_with(
             || {
                 Err::<(), _>(
-                    "Нет проверенного маршрута для daily-cloudcode-pa.googleapis.com".into(),
+                    "There is no proven route for daily-cloudcode-pa.googleapis.com".into(),
                 )
             },
             || {
@@ -139,7 +139,7 @@ fn print_error_details() {
         "  {}",
         paint(
             Tone::Muted,
-            &format!("Журнал для поддержки: {}", log.display())
+            &format!("Journal for Support: {}", log.display())
         )
     );
 }
@@ -156,15 +156,15 @@ fn print_problem(indent: usize, message: &str, cause: &str, advice: Option<&str>
     eprintln!("{pad}{} {message}", mark(Tone::Error));
     let readable = readable_cause(cause);
     if !readable.is_empty() {
-        eprintln!("{pad}  {} {readable}", paint(Tone::Muted, "Причина:"));
+        eprintln!("{pad}  {} {readable}", paint(Tone::Muted, "Reason:"));
     }
     #[cfg(target_os = "macos")]
-    if cause.starts_with("Защита «Управление приложениями»") {
+    if cause.starts_with("App Management blocked") {
         print_app_management_hint();
         return;
     }
     if let Some(advice) = advice.or_else(|| advice_for(cause)) {
-        eprintln!("{pad}  {} {advice}", paint(Tone::Accent, "Что сделать:"));
+        eprintln!("{pad}  {} {advice}", paint(Tone::Accent, "What to do:"));
     }
 }
 
@@ -181,103 +181,83 @@ fn readable_cause(cause: &str) -> String {
 }
 
 const ADVICE_DIAGNOSTICS: &str =
-    "сохраните диагностику (пункт 7) и приложите файл к обращению на GitHub.";
+    "Select [7] Save diagnostics and attach the file to your GitHub issue.";
 
 /// What to do about a failure, from its cause. `None` when the cause already
 /// tells the user what to do.
 #[cfg(windows)]
-const HOSTS_DAMAGED_ADVICE: &str = "выберите пункт 1 ещё раз — повреждённый блок исправится автоматически. Если ошибка повторится, сделайте резервную копию C:\\Windows\\System32\\drivers\\etc\\hosts, откройте его в Блокноте от имени администратора, удалите строки с ANTIGRAVITY-BYPASS-RUSSIA и старые записи googleapis.com между ними, затем повторите.";
+const HOSTS_DAMAGED_ADVICE: &str = "Select option [1] again - the damaged block will fix automatically. If the error happens again, make a backup of C:\\Windows\\System32\\drivers\\etc\\hosts, open it in Notepad on behalf of the administrator, delete the lines from ANTIGRAVITY-BYPASS-RUSSIA and the old googleapis.com entries between them, then repeat.";
 #[cfg(not(windows))]
-const HOSTS_DAMAGED_ADVICE: &str = "выберите пункт 1 ещё раз — повреждённый блок исправится автоматически. Если ошибка повторится, сделайте резервную копию /etc/hosts, откройте его через sudo (например, sudo nano /etc/hosts), удалите строки с ANTIGRAVITY-BYPASS-RUSSIA и старые записи googleapis.com между ними, затем повторите.";
+const HOSTS_DAMAGED_ADVICE: &str = "Select option [1] again — the damaged block will fix automatically. If the error happens again, make a backup of /etc/hosts, open it via sudo (e.g. sudo nano /etc/hosts), delete the lines from ANTIGRAVITY-BYPASS-RUSSIA and the old googleapis.com entries in between, then repeat.";
 
 #[cfg(windows)]
-const HOSTS_DENIED_ADVICE: &str = "файл C:\\Windows\\System32\\drivers\\etc\\hosts заблокирован защитой антивируса или атрибутом «только чтение». Отключите защиту файла hosts в антивирусе (или добавьте его в исключения) и повторите.";
+const HOSTS_DENIED_ADVICE: &str = "The C:\\Windows\\System32\\drivers\\etc\\hosts file is locked with antivirus protection or read-only attribute. Turn off hosts file protection in antivirus (or add it as an exception) and repeat.";
 #[cfg(not(windows))]
-const HOSTS_DENIED_ADVICE: &str = "нет прав на запись в /etc/hosts. Запустите утилиту через sudo; если файл защищён (атрибут chattr +i или профиль безопасности), снимите защиту и повторите.";
+const HOSTS_DENIED_ADVICE: &str = "No rights to write in /etc/hosts. Run the utility via sudo; if the file is protected (chattr +i attribute or security profile), unprotect and repeat.";
 
 fn advice_for(cause: &str) -> Option<&'static str> {
     let text = cause.to_lowercase();
     let has = |words: &[&str]| words.iter().any(|word| text.contains(word));
     if has(&[
-        "закройте ",
-        "укажите ",
-        "проверьте ",
-        "устраните ",
-        "отключите ",
-        "остановите ",
-        "добавьте ",
+        "close ", "specify ", "check ", "resolve ", "disable ", "stop ", "add ",
     ]) {
         return None;
     }
     Some(
         if has(&[
             "os error 32",
+            "used by another process",
             "используется другим процессом",
-            "being used by another process",
         ]) {
-            "закройте Antigravity (приложение, IDE и CLI) и повторите."
-        } else if has(&["повреждены границы блока hosts", "нет конца блока hosts"])
-        {
+            "Close Antigravity (app, IDE, and CLI) and try again."
+        } else if has(&["hosts block boundaries", "hosts block has no end marker"]) {
             HOSTS_DAMAGED_ADVICE
-        } else if has(&["hosts"])
-            && (has(&[
-                "os error 5)",
-                "os error 13)",
-                "отказано в доступе",
-                "access is denied",
-                "permission denied",
-            ]))
-        {
-            HOSTS_DENIED_ADVICE
         } else if has(&[
             "os error 5)",
             "os error 13)",
-            "отказано в доступе",
+            "access denied",
             "access is denied",
             "permission denied",
+            "отказано в доступе",
         ]) {
-            "запустите утилиту от имени администратора. Если не помогло — изменения может блокировать антивирус: добавьте папку Antigravity в его исключения."
+            if has(&["hosts"]) {
+                HOSTS_DENIED_ADVICE
+            } else {
+                "Run the tool as an administrator. If the problem persists, check whether your antivirus is blocking changes to the Antigravity folder."
+            }
         } else if has(&["os error 123", "синтаксическая ошибка в имени"])
         {
-            "путь указан с ошибкой. Скопируйте его из адресной строки Проводника и вставьте целиком."
+            "Copy the full path from File Explorer’s address bar and paste it here."
         } else if has(&[
             "os error 2)",
             "os error 3)",
-            "не удается найти",
             "no such file",
+            "не удается найти",
         ]) {
-            "проверьте, что папка существует. Если Antigravity установлен в другом месте, укажите путь в пункте 4."
+            "Check that the folder exists. If Antigravity is installed elsewhere, set its path with option [4]."
         } else if has(&[
             "invalid_section",
-            "секция за пределами файла",
-            "некорректное смещение секции",
-            "некорректная секция",
-            "переполнение секции",
-            "выходит за пределы секции",
+            "section outside the file",
+            "section offset",
+            "displacement of the section",
+            "incorrect section",
+            "section overflow",
+            "beyond section",
+            "beyond the section",
         ]) {
-            "файл Antigravity повреждён или усечён — переустановите Antigravity с официального сайта."
-        } else if has(&["не поддерживается", "integrity"]) {
-            "эта версия Antigravity пока не поддерживается. Скачайте свежую версию утилиты на странице релизов."
-        } else if has(&["dns-провайдер обхода (doh) не ответил"]) {
-            "DNS-провайдеры, через которые работает обход, недоступны из этой сети: обычно их блокирует интернет-провайдер, роутер или антивирус. Подключитесь к другой сети (например, к раздаче с телефона) или включите VPN и повторите."
-        } else if has(&[
-            "выход в интернет",
-            "network is unreachable",
-            "сеть недоступна",
-        ]) {
-            "проверьте подключение к интернету. Если включён VPN, временно отключите его и повторите."
-        } else if has(&["заблокирован фаерволом", "wfp"]) {
-            "проверьте правила фаервола/антивируса для ag_dns.exe или временно отключите VPN и повторите."
-        } else if has(&["порт 53"]) {
-            "системный порт для адресов занят другой программой (VPN, AdGuard или DNS-фильтр). Закройте её и повторите."
-        } else if has(&[
-            "маршрут",
-            "подходящих адресов",
-            "timed out",
-            "тайм-аут",
-            "время ожидания",
-        ]) {
-            "серверы Google не ответили. Проверьте интернет, отключите VPN или прокси и повторите через минуту."
+            "Reinstall Antigravity from the official website. Its file may be corrupted or truncated."
+        } else if has(&["unsupported", "not supported", "integrity"]) {
+            "Download the latest tool release for support for newer Antigravity versions."
+        } else if has(&["dns bypass provider (doh) responded"]) {
+            "The DNS providers are unreachable from this network. Try another network or enable a VPN and retry."
+        } else if has(&["network is unreachable", "no internet access"]) {
+            "Check your internet connection. If a VPN is enabled, temporarily disconnect it and retry."
+        } else if has(&["firewall", "wfp"]) {
+            "Check the firewall and antivirus rules for ag_dns.exe, or temporarily disconnect the VPN and retry."
+        } else if has(&["port 53"]) {
+            "Close the program using DNS port 53, such as a VPN, AdGuard, or another DNS filter, and try again."
+        } else if has(&["route", "suitable addresses", "timed out", "timeout"]) {
+            "Google servers did not respond. Check your connection, disconnect any VPN or proxy, and try again in a minute."
         } else {
             ADVICE_DIAGNOSTICS
         },
@@ -291,51 +271,48 @@ mod problem_tests {
     #[test]
     fn os_codes_are_hidden_and_common_failures_get_advice() {
         assert_eq!(
-            readable_cause("C:\\x: Отказано в доступе. (os error 5)"),
-            "C:\\x: Отказано в доступе."
+            readable_cause("C:\\x: Access denied. (os error 5)"),
+            "C:\\x: Access denied."
         );
         for (cause, expected) in [
-            ("Отказано в доступе. (os error 5)", "администратора"),
+            ("Access denied. (os error 5)", "administrator"),
             (
-                "файл используется другим процессом (os error 32)",
-                "закройте Antigravity",
+                "The file is used by another process (os error 32).",
+                "Close Antigravity",
             ),
             (
-                "Синтаксическая ошибка в имени файла (os error 123)",
-                "адресной строки",
+                "Syntactic error in the file name (os error 123)",
+                "address bar",
             ),
-            ("Не удается найти указанный файл. (os error 2)", "пункте 4"),
+            ("The file cannot be found (os error 2)", "option [4]"),
             (
-                "Версия/сигнатура не поддерживается; файл не изменён",
-                "свежую версию",
+                "Unsupported version or signature. The file was left intact.",
+                "latest tool release",
             ),
-            ("Локальный UDP-порт 53 недоступен", "AdGuard"),
+            ("Local UDP port 53 is not available", "AdGuard"),
+            ("Hosts block boundaries damaged; file saved", "backup"),
             (
-                "Повреждены границы блока hosts; файл сохранён",
-                "резервную копию",
-            ),
-            (
-                "Атомарная замена hosts не удалась: Отказано в доступе.",
+                "Atomic replacement hosts failed: Access denied",
                 if cfg!(windows) {
                     "drivers\\etc\\hosts"
                 } else {
                     "/etc/hosts"
                 },
             ),
-            ("Нет проверенного маршрута для daily", "серверы Google"),
-            (crate::net::rank::DOH_UNREACHABLE, "другой сети"),
-            ("Секция за пределами файла", "переустановите Antigravity"),
-            ("Некорректное смещение секции", "переустановите Antigravity"),
-            ("invalid_section", "переустановите Antigravity"),
+            ("There is no verified route for the daily", "Google servers"),
+            (crate::net::rank::DOH_UNREACHABLE, "network"),
+            ("Section outside the file", "Reinstall Antigravity"),
+            (
+                "Incorrect displacement of the section",
+                "Reinstall Antigravity",
+            ),
+            ("invalid_section", "Reinstall Antigravity"),
         ] {
             assert!(advice_for(cause).unwrap().contains(expected), "{cause}");
         }
         // The cause already says what to do: no second instruction.
-        assert_eq!(
-            advice_for("Закройте Antigravity перед изменением файлов"),
-            None
-        );
-        assert_eq!(advice_for("что-то неожиданное"), Some(ADVICE_DIAGNOSTICS));
+        assert_eq!(advice_for("Close Antigravity before changing files"), None);
+        assert_eq!(advice_for("surprise"), Some(ADVICE_DIAGNOSTICS));
     }
 }
 
@@ -351,11 +328,11 @@ fn print_patch_result(
         Ok(PatchOutcome::NotApplicable) => true,
         Ok(outcome) => {
             let status = match outcome {
-                PatchOutcome::Restored | PatchOutcome::AlreadyStock => "возвращён к исходному",
+                PatchOutcome::Restored | PatchOutcome::AlreadyStock => "returns",
                 PatchOutcome::SupersededByUpdate => {
-                    "обновлён новой версией; старая запись отката архивирована"
+                    "Updated with new version; old rollback record archived"
                 }
-                _ => "настроен",
+                _ => "moody",
             };
             println!(
                 "      {} {label} {}",
@@ -367,13 +344,13 @@ fn print_patch_result(
         Err(error) => {
             print_problem(
                 6,
-                &format!("{label}: файл не изменён"),
+                &format!("{label}: File not modified"),
                 &format!("{error} — {}", t.path.display()),
                 None,
             );
             #[cfg(target_os = "macos")]
             if app_management_blocked(&t.path, &error)
-                && !error.starts_with("Защита «Управление приложениями»")
+                && !error.starts_with("App Management blocked")
             {
                 print_app_management_hint();
             }
@@ -435,7 +412,7 @@ fn run_file_step(
             "      {}",
             paint(
                 Tone::Muted,
-                "Если macOS сообщит, что Antigravity «повреждено» и его нельзя открыть, выберите пункт 6 — исходные файлы вернутся."
+                "If macOS tells you that Antigravity is “damaged” and can’t be opened, select paragraph 6 – the original files will return."
             )
         );
     }
@@ -443,7 +420,7 @@ fn run_file_step(
         if let Some(recorder) = attempt {
             recorder.record_error("clear_cache", &error, None, None);
         }
-        print_problem(6, "Не удалось очистить кэш Antigravity", &error, None);
+        print_problem(6, "Failed to clear Antigravity's cache", &error, None);
         ok = false;
     }
     ok
@@ -452,13 +429,13 @@ fn run_file_step(
 #[cfg(target_os = "macos")]
 fn print_app_management_hint() {
     let app = crate::system::macos_shutdown::launching_app_name().map_or_else(
-        || "приложение, из которого запустили утилиту (Терминал, iTerm или другое)".into(),
+        || "The application from which the utility was launched (Terminal, iTerm or other)".into(),
         |name| format!("«{name}»"),
     );
     for line in [
-        "Закройте Antigravity.",
-        "Откройте Системные настройки → Конфиденциальность и безопасность → Управление приложениями.",
-        &format!("Включите {app}, полностью закройте его (⌘Q) и запустите утилиту снова."),
+        "Close Antigravity.",
+        "Open System Settings → Privacy and Security → Application Management.",
+        &format!("Enable {app}, close it completely ( ⌘Q) and run the utility again."),
     ] {
         eprintln!("        {}", paint(Tone::Warn, line));
     }
@@ -502,7 +479,7 @@ mod app_management_tests {
 fn patch_root(root: &Path, attempt: &mut AttemptRecorder) -> bool {
     if let Err(error) = recover_targets_in_path(root) {
         attempt.record_error("recover", &error, None, Some(root));
-        operation_error("Не удалось восстановить прерванную запись", &error);
+        operation_error("Unable to restore interrupted recording", &error);
         return false;
     }
     let targets = find_targets_in_path(root);
@@ -510,16 +487,16 @@ fn patch_root(root: &Path, attempt: &mut AttemptRecorder) -> bool {
         attempt.record_reason("discover", "no_targets");
         print_problem(
             2,
-            "Файлы Antigravity не найдены",
-            &format!("в папке {} нет файлов Antigravity", display_path(root)),
-            Some("проверьте путь к установке."),
+            "Antigravity files not found",
+            &format!("There are no antigravity files in {}", display_path(root)),
+            Some("Check the path to the installation."),
         );
         return false;
     }
     patch_targets(targets, &Steps::unnumbered(), Some(attempt)).succeeded()
 }
 
-const FILES_STEP: (&str, &str) = ("Настраиваем файлы Antigravity", "Файлы Antigravity");
+const FILES_STEP: (&str, &str) = ("Configure Antigravity files", "Antigravity files");
 
 fn patch_targets(
     targets: Vec<FoundTarget>,
@@ -532,12 +509,12 @@ fn patch_targets(
             if let Some(recorder) = attempt.as_deref_mut() {
                 recorder.record_error("quarantine", &error, Some(target.kind), Some(&target.path));
             }
-            print_problem(2, "Antigravity ещё не одобрен в macOS", &error, None);
+            print_problem(2, "Antigravity is not yet approved for macOS", &error, None);
             return FileSetupOutcome::Stopped;
         }
     }
     let paths: Vec<_> = targets.iter().map(|target| target.path.clone()).collect();
-    if !ensure_application_closed(&paths, "настроить файлы", attempt.as_deref_mut()) {
+    if !ensure_application_closed(&paths, "set up files", attempt.as_deref_mut()) {
         return FileSetupOutcome::Stopped;
     }
     FileSetupOutcome::Completed(run_file_step(
@@ -589,11 +566,11 @@ struct Summary {
 fn stage_titles(stage: SetupStage) -> (&'static str, &'static str) {
     match stage {
         SetupStage::Connection => (
-            "Проверяем связь с серверами Google",
-            "Связь с серверами Google",
+            "Checking the connection with Google servers",
+            "Communication with Google servers",
         ),
-        SetupStage::Service => ("Запускаем фоновую службу", "Фоновая служба"),
-        SetupStage::Saving => ("Сохраняем настройки системы", "Настройки системы"),
+        SetupStage::Service => ("Starting the background service", "Background service"),
+        SetupStage::Saving => ("Save system settings", "System settings"),
     }
 }
 
@@ -638,7 +615,7 @@ fn apply_connection(
         Ok(setup) => network_result(&setup, summary),
         Err(error) => {
             attempt.record_error(failed_step, &error, None, None);
-            operation_error("Подключение не настроено", &error);
+            operation_error("Connection not configured", &error);
             SetupStatus::Failed
         }
     }
@@ -646,7 +623,7 @@ fn apply_connection(
 fn patch_installations(steps: &Steps, attempt: &mut AttemptRecorder) -> FileSetupOutcome {
     if let Err(error) = recover_installations() {
         attempt.record_error("recover", &error, None, None);
-        operation_error("Не удалось восстановить прерванную запись", &error);
+        operation_error("Unable to restore interrupted recording", &error);
         return FileSetupOutcome::Stopped;
     }
     let installs = find_installations();
@@ -654,9 +631,9 @@ fn patch_installations(steps: &Steps, attempt: &mut AttemptRecorder) -> FileSetu
         attempt.record_reason("discover", "no_installations");
         print_problem(
             2,
-            "Antigravity не найден",
-            "утилита не нашла установку в стандартных папках",
-            Some("если Antigravity установлен, укажите путь к нему в пункте 4."),
+            "Antigravity not found",
+            "The utility did not find the installation in standard folders",
+            Some("If Antigravity is installed, specify the path to it in paragraph 4."),
         );
         return FileSetupOutcome::Stopped;
     }
@@ -665,9 +642,9 @@ fn patch_installations(steps: &Steps, attempt: &mut AttemptRecorder) -> FileSetu
         attempt.record_reason("discover", "no_targets");
         print_problem(
             2,
-            "Файлы Antigravity не найдены",
-            "в найденных папках нет файлов, которые нужно настроить",
-            Some("укажите путь к установке Antigravity в пункте 4."),
+            "Antigravity files not found",
+            "In the found folders there are no files that need to be configured",
+            Some("Specify the path to install Antigravity in paragraph 4."),
         );
         return FileSetupOutcome::Stopped;
     }
@@ -684,13 +661,13 @@ fn patch_installations(steps: &Steps, attempt: &mut AttemptRecorder) -> FileSetu
 fn show_result(ok: bool) {
     if ok {
         println!(
-            "\n  {} Перезапустите Antigravity, чтобы изменения вступили в силу.",
-            style::status(Tone::Ok, "Готово.")
+            "\n  {} Restart Antigravity to take effect.",
+            style::status(Tone::Ok, "Done.")
         );
     } else {
         eprintln!(
-            "\n  {} Причина и что сделать — в строках с ✗ выше.",
-            style::status(Tone::Error, "Не всё получилось.")
+            "\n  {} The reason and what to do is in the lines above.",
+            style::status(Tone::Error, "It didn't work.")
         );
         print_error_details();
     }
@@ -701,23 +678,23 @@ fn network_result(setup: &NetworkSetup, summary: &mut Summary) -> SetupStatus {
     crate::net::relay::log_event(&setup.message);
     if setup.system_routes {
         #[cfg(windows)]
-        crate::net::relay::log_event("Используются системные маршруты Windows");
+        crate::net::relay::log_event("Windows System Routes are used");
         #[cfg(target_os = "macos")]
-        crate::net::relay::log_event("Используются системные маршруты macOS");
+        crate::net::relay::log_event("MacOS system routes are used");
         #[cfg(not(any(windows, target_os = "macos")))]
-        crate::net::relay::log_event("Используются системные маршруты ОС");
+        crate::net::relay::log_event("System routes of the OS are used");
     }
     if !setup.local_relay_running && !setup.hosts_fallback {
         summary.notes.push(
-            "Фоновая служба не запустилась, поэтому используются запасные серверы адресов. \
-             Если Antigravity будет работать с перебоями, включите обход ещё раз."
+            "The background service has not started, so spare address servers are used.
+             If Antigravity will work intermittently, turn on the bypass again."
                 .into(),
         );
     }
     if setup.primary_skipped {
         summary.notes.push(
-            "Основной сервер Antigravity недоступен из вашей сети, поэтому Antigravity \
-             переключён на резервный сервер Google. Так и должно быть."
+            "The main Antigravity server is not available from your network, so Antigravity is not available.
+             It's switched to Google's backup server. It should be."
                 .into(),
         );
         for hint in crate::core::endpoint::primary_skip_hints() {
@@ -727,8 +704,8 @@ fn network_result(setup: &NetworkSetup, summary: &mut Summary) -> SetupStatus {
     }
     if setup.hosts_write_blocked {
         summary.notes.push(
-            "Файл C:\\Windows\\System32\\drivers\\etc\\hosts защищён от записи (антивирус или права). \
-             Обход работает через системный DNS (NRPT); при включении VPN может понадобиться добавить hosts в исключения антивируса."
+            "The C:\\Windows\\System32\\drivers\\etc\\hosts file is protected from writing (antivirus or rights).
+             Bypass works through System DNS (NRPT); when a VPN is enabled, you may need to add hosts to the antivirus exceptions."
                 .into(),
         );
     }
@@ -746,22 +723,21 @@ fn network_result(setup: &NetworkSetup, summary: &mut Summary) -> SetupStatus {
 }
 
 const BROWSER_UNCHECKED: &str =
-    "Веб-версии Gemini и AI Studio могут не работать. На Antigravity это не влияет.";
+    "The web versions of Gemini and AI Studio may not work. Antigravity is not affected.";
 
 const BROWSER_MAY_NEED_DOH_OFF: &str =
-    "Веб-версии Gemini и AI Studio могут не работать, если в браузере включён «Безопасный DNS» (DoH); приложение Gemini Desktop не поддерживается.";
+    "The web versions of Gemini and AI Studio may not work if Safe DNS (DoH) is enabled in the browser; the Gemini Desktop application is not supported.";
 
 #[cfg(windows)]
-const BROWSER_VPN: &str =
-    "Веб-версии Gemini и AI Studio могут не работать: во время настройки был \
-     включён VPN. Если они не открываются в браузере, отключите VPN и включите обход ещё раз. \
-     На Antigravity это не влияет.";
+const BROWSER_VPN: &str = "Web versions of Gemini and AI Studio may not work: during the setup was
+     VPN is on. If they don't open in your browser, turn off the VPN and turn it on again.
+     Antigravity is not affected by this.";
 
 #[cfg(windows)]
 const BROWSER_FOLLOWS_VPN: &str =
-    "Пока включён VPN, веб-версии Gemini и AI Studio открываются через него. Когда вы \
-     отключите VPN, утилита сама включит для них обход, перезапускать её не нужно. \
-     На Antigravity это не влияет.";
+    "As long as the VPN is turned on, the web versions of Gemini and AI Studio open through it.
+     Turn off the VPN, the utility will turn on the bypass for them, you do not need to restart it.
+     Antigravity is not affected by this.";
 
 #[cfg(windows)]
 fn apply_connection_and_launch(
@@ -794,15 +770,14 @@ fn apply_connection_and_launch(
         }
         Err(error) if try_app => {
             attempt.record_error(failed_step, error, None, None);
-            crate::net::relay::log_event(&format!("Настройка DNS: {error}"));
-            summary.notes.push(
-                "Обычная настройка не удалась из-за VPN, поэтому используется резервный канал."
-                    .into(),
-            );
+            crate::net::relay::log_event(&format!("Setting up DNS: {error}"));
+            summary
+                .notes
+                .push("The usual setup failed due to the VPN, so a backup channel is used.".into());
         }
         Err(error) => {
             attempt.record_error(failed_step, error, None, None);
-            operation_error("Подключение не настроено", error);
+            operation_error("Connection not configured", error);
             return SetupStatus::Failed;
         }
     };
@@ -822,12 +797,12 @@ fn apply_connection_and_launch(
         );
     }
     let progress = Progress::new();
-    progress.stage(steps, "Запускаем Antigravity", "Antigravity запущен");
+    progress.stage(steps, "Launching Antigravity", "Antigravity Launched");
     let antigravity_ok = if try_app {
         match launch_desktop() {
             Ok(DesktopLaunch::Started | DesktopLaunch::AlreadyRunning) => {
                 summary.next = Some(
-                    "Antigravity открыт. Войдите в аккаунт Google и отправьте короткий запрос, чтобы проверить работу.",
+                    "Antigravity is open. Sign in to your Google account and submit a short query to check the work.",
                 );
                 true
             }
@@ -835,15 +810,18 @@ fn apply_connection_and_launch(
                 if let Err(error) = &setup {
                     progress.finish(false);
                     drop(progress);
-                    operation_error("Для резервного канала нужен Antigravity App или IDE", error);
+                    operation_error(
+                        "An Antigravity App or IDE is required for a backup channel",
+                        error,
+                    );
                     return SetupStatus::Failed;
                 }
                 true
             }
             Ok(DesktopLaunch::ElevatedSession(reason)) | Err(reason) => {
-                crate::net::relay::log_event(&format!("Запуск CONNECT не выполнен: {reason}"));
+                crate::net::relay::log_event(&format!("CONNECT not executed: {reason}"));
                 summary.notes.push(format!(
-                    "Не удалось запустить Antigravity через резервный канал: {reason}"
+                    "Failed to launch Antigravity via backup channel: {reason}"
                 ));
                 false
             }
@@ -867,9 +845,9 @@ fn apply_connection_and_launch(
 type Verdicts = (&'static str, &'static str, &'static str);
 
 const UNLOCK_VERDICTS: Verdicts = (
-    "Готово — сетевой транспорт настроен",
-    "Сетевой транспорт настроен, но есть замечания",
-    "Обход не включён",
+    "Ready - Network transport configured",
+    "Network transport is set up, but there are comments",
+    "Bypass not on.",
 );
 
 fn finish_setup(status: SetupStatus, started: Instant, verdicts: Verdicts, summary: &Summary) {
@@ -892,24 +870,24 @@ fn finish_setup(status: SetupStatus, started: Instant, verdicts: Verdicts, summa
     println!("{}", style::rule());
     match (status, summary.next) {
         (SetupStatus::Failed, _) => {
-            println!("  Причина и что сделать — в строке с ✗ выше.");
+            println!("  The error and next steps appear above.");
         }
         (_, next) => {
             println!(
                 "  {} {}",
-                paint(Tone::Accent, "Что дальше:"),
-                next.unwrap_or("перезапустите Antigravity и войдите в аккаунт Google.")
+                paint(Tone::Accent, "What's next?"),
+                next.unwrap_or("Restart Antigravity and log in to your Google account.")
             );
             if summary.model_check_note {
                 println!(
-                    "  {} Сетевой транспорт настроен; доступ к модели проверяется реальным запросом в Antigravity.",
-                    paint(Tone::Muted, "Важно:")
+                    "  {} Network transport is configured; access to the model is verified by a real request in Antigravity.",
+                    paint(Tone::Muted, "Important:")
                 );
             }
         }
     }
     if !summary.notes.is_empty() {
-        println!("\n  Обратите внимание:");
+        println!("\n Please note:");
         for note in &summary.notes {
             println!("    {} {note}", style::BULLET);
         }
@@ -925,7 +903,7 @@ pub fn handle_unlock_all() -> bool {
     let mut attempt = AttemptRecorder::start(Operation::Unlock);
     clear_screen();
     banner();
-    style::screen_title("ВКЛЮЧЕНИЕ ОБХОДА");
+    style::screen_title("INCLUDING WORKS");
     let mut summary = Summary {
         model_check_note: true,
         ..Summary::default()
@@ -957,7 +935,7 @@ pub fn handle_unlock_all() -> bool {
         status = SetupStatus::Limited;
         summary.notes.insert(
             0,
-            "Не все файлы Antigravity удалось настроить — подробности выше.".into(),
+            "Not all Antigravity files have been configured – details above.".into(),
         );
     }
     let attempt_outcome = if files_outcome == FileSetupOutcome::Stopped {
@@ -992,9 +970,9 @@ pub fn handle_patch_files_only() -> bool {
 }
 pub fn handle_dns_only() -> bool {
     const VERDICTS: Verdicts = (
-        "Готово — сетевой транспорт настроен",
-        "Сетевой транспорт настроен, но есть замечания",
-        "Подключение не настроено",
+        "Ready - Network transport configured",
+        "Network transport is set up, but there are comments",
+        "Connection not configured",
     );
     let started = Instant::now();
     let mut attempt = AttemptRecorder::start(Operation::Dns);
@@ -1008,7 +986,7 @@ pub fn handle_dns_only() -> bool {
         pause();
         return false;
     }
-    summary.next = Some("перезапустите Antigravity, чтобы он подхватил новые настройки.");
+    summary.next = Some("Restart Antigravity so that it picks up the new settings.");
     let status = apply_connection(&Steps::new(3), &mut summary, &mut attempt);
     attempt.finish(match status {
         SetupStatus::Complete => AttemptOutcome::Complete,
@@ -1027,22 +1005,22 @@ fn check_vpn_before_setup(attempt: &mut AttemptRecorder) -> bool {
     let vpn_active = crate::net::egress::detect().is_some_and(|egress| egress.vpn_active);
     if vpn_active {
         println!(
-            "  {} Включён VPN. Он может помешать настройке.",
+            "  {} VPN enabled. It may interfere with setting up.",
             mark(Tone::Warn)
         );
-        println!("    Если VPN сейчас не нужен, лучше временно его отключить.\n");
+        println!("    If you don't need a VPN now, it's best to temporarily disable it.\n");
     }
     let zapret = crate::net::compatibility::detect_zapret();
     if zapret.detected() {
         println!(
-            "  {} Обнаружен запущенный zapret (winws.exe): при обрывах TLS/EOF добавьте домены Google AI в исключения zapret.\n",
+            "  {} Launched zapret (winws.exe): When TLS/EOF breaks, add Google AI domains to zapret exceptions.\n",
             mark(Tone::Warn)
         );
     }
     let dead_proxies = crate::net::compatibility::detect_dead_local_proxies();
     if !dead_proxies.is_empty() {
         println!(
-            "  {} Обнаружены неработающие локальные прокси (могут ломать подключение Antigravity):",
+            "  {} Local Proxies Discovered (Can Break Antigravity Connection):",
             mark(Tone::Warn)
         );
         for item in &dead_proxies {
@@ -1053,12 +1031,8 @@ fn check_vpn_before_setup(attempt: &mut AttemptRecorder) -> bool {
             .any(|item| item.source != crate::net::compatibility::ProxySettingSource::ProcessEnv);
         if has_cleanable && crate::system::env::args().len() <= 1 {
             println!();
-            style::menu_item(
-                "1",
-                "Отключить/удалить неработающие прокси (с резервной копией)",
-                Tone::Ok,
-            );
-            style::menu_item("0", "Оставить как есть и продолжить настройку", Tone::Plain);
+            style::menu_item("1", "Remove unresponsive proxies (with backup)", Tone::Ok);
+            style::menu_item("0", "Leave as is and continue setting up", Tone::Plain);
             println!();
             if choose(&["1", "0"]) == "1" {
                 match crate::net::compatibility::cleanup_dead_local_proxies(&dead_proxies) {
@@ -1071,14 +1045,14 @@ fn check_vpn_before_setup(attempt: &mut AttemptRecorder) -> bool {
                         }
                         if let Some(backup) = &result.backup_path {
                             println!(
-                                "  {} Резервная копия настроек прокси: {}",
+                                "  {} Backup of proxy settings: {}",
                                 mark(Tone::Muted),
                                 display_path(backup)
                             );
                         }
                     }
                     Err(error) => {
-                        operation_error("Не удалось очистить неработающие прокси", &error);
+                        operation_error("Failed to clear out broken proxies", &error);
                     }
                 }
             }
@@ -1090,7 +1064,7 @@ fn check_vpn_before_setup(attempt: &mut AttemptRecorder) -> bool {
         Err(message) => {
             attempt.record_error("preflight", &message, None, None);
             crate::net::relay::log_event(&message);
-            print_problem(2, "Включение обхода приостановлено", &message, None);
+            print_problem(2, "Enabling circumvention suspended", &message, None);
             false
         }
     }
@@ -1108,14 +1082,10 @@ pub fn handle_manual_path() {
         }
         clear_screen();
         banner();
-        style::screen_title("ПУТИ К ANTIGRAVITY");
-        println!("  Сохранённые пути:");
+        style::screen_title("Pathways to Antigravity");
+        println!("  Save tracks:");
         for (index, path) in saved.iter().enumerate() {
-            let note = if path.exists() {
-                ""
-            } else {
-                "  (нет на диске)"
-            };
+            let note = if path.exists() { "" } else { "  (Not on disc)" };
             println!(
                 "    {}. {}{}",
                 index + 1,
@@ -1124,12 +1094,12 @@ pub fn handle_manual_path() {
             );
         }
         println!();
-        style::menu_item("1", "Добавить путь", Tone::Ok);
-        style::menu_item("2", "Убрать сохранённый путь", Tone::Error);
+        style::menu_item("1", "Add a path", Tone::Ok);
+        style::menu_item("2", "Remove the saved path", Tone::Error);
         println!();
-        style::menu_item("0", "Назад", Tone::Plain);
+        style::menu_item("0", "Get back.", Tone::Plain);
         println!();
-        match prompt("  Выберите действие [0-2]: ").as_str() {
+        match prompt("  Select the action [0-2]: ").as_str() {
             "1" => {
                 add_manual_path();
                 return;
@@ -1137,7 +1107,7 @@ pub fn handle_manual_path() {
             "2" => remove_manual_path(&saved),
             "0" | "" => return,
             _ => {
-                println!("  {}", paint(Tone::Error, "Неверный выбор."));
+                println!("  {}", paint(Tone::Error, "Wrong choice."));
                 std::thread::sleep(std::time::Duration::from_millis(400));
             }
         }
@@ -1146,7 +1116,7 @@ pub fn handle_manual_path() {
 
 fn add_manual_path() {
     use crate::core::install_paths;
-    let input = prompt("Путь к папке или файлу Antigravity (Enter — отмена): ");
+    let input = prompt("The path to the folder or file Antigravity (Enter – cancel): ");
     if input.is_empty() {
         return;
     }
@@ -1154,29 +1124,29 @@ fn add_manual_path() {
     let (root, targets) = match install_paths::inspect(&path) {
         Ok(found) => found,
         Err(error) => {
-            operation_error("Не удалось добавить путь к Antigravity", &error);
+            operation_error("Couldn't add a path to Antigravity", &error);
             pause();
             return;
         }
     };
-    println!("\n  Найдено в {}:", display_path(&root));
+    println!("\n Found in {}:", display_path(&root));
     print_found_targets(&root, &targets);
     println!();
-    style::menu_item("1", "Сохранить путь и настроить эти файлы", Tone::Ok);
-    style::menu_item("0", "Отмена — ничего не сохранять", Tone::Plain);
+    style::menu_item("1", "Save the path and set up these files", Tone::Ok);
+    style::menu_item("0", "Cancel - Do not save anything", Tone::Plain);
     println!();
     if choose(&["1", "0"]) != "1" {
-        println!("  Путь не сохранён.");
+        println!("  The path is not saved.");
         pause();
         return;
     }
     if let Err(error) = install_paths::save(&root) {
-        operation_error("Не удалось сохранить путь", &error);
+        operation_error("Failed to save the way", &error);
         pause();
         return;
     }
     println!(
-        "  Путь сохранён, пункты [1] и [6] будут его учитывать: {}",
+        "  The path is saved, [1] and [6] will take it into account: {}",
         display_path(&root)
     );
     show_result(patch_targets(targets, &Steps::unnumbered(), None).succeeded());
@@ -1187,7 +1157,7 @@ fn remove_manual_path(saved: &[std::path::PathBuf]) {
     use crate::core::detector::found_automatically;
     use crate::core::patcher::{check_target_state, BinaryState};
     let choice = prompt(&format!(
-        "Номер пути, который убрать [1-{}], Enter — отмена: ",
+        "The path number to remove [1-{}], Enter - cancellation: ",
         saved.len()
     ));
     let Some(root) = choice
@@ -1196,7 +1166,7 @@ fn remove_manual_path(saved: &[std::path::PathBuf]) {
         .and_then(|number| saved.get(number.checked_sub(1)?))
     else {
         if !choice.is_empty() {
-            println!("  Нет пути с таким номером.");
+            println!("  There's no way with a number like that.");
             pause();
         }
         return;
@@ -1206,7 +1176,7 @@ fn remove_manual_path(saved: &[std::path::PathBuf]) {
     let automatic = root.exists() && found_automatically(root);
     if root.exists() && !automatic {
         if let Err(error) = recover_targets_in_path(root) {
-            operation_error("Не удалось восстановить прерванную запись", &error);
+            operation_error("Unable to restore interrupted recording", &error);
             pause();
             return;
         }
@@ -1220,21 +1190,25 @@ fn remove_manual_path(saved: &[std::path::PathBuf]) {
             })
             .collect();
         if !patched.is_empty() {
-            println!("\n  В {} есть настроенные файлы:", display_path(root));
+            println!("\n has configured files in {} :", display_path(root));
             print_found_targets(root, &patched);
-            println!("  Без сохранённого пути пункт [6] их не найдёт.\n");
-            style::menu_item("1", "Вернуть исходные файлы и убрать путь", Tone::Ok);
+            println!("  With no path saved, point [6] He won't find them.\n");
+            style::menu_item(
+                "1",
+                "Return the original files and clear the path",
+                Tone::Ok,
+            );
             style::menu_item(
                 "2",
-                "Только убрать путь — файлы останутся настроенными",
+                "Just remove the path – the files will remain configured",
                 Tone::Plain,
             );
-            style::menu_item("0", "Отмена", Tone::Plain);
+            style::menu_item("0", "Cancellation", Tone::Plain);
             println!();
             match choose(&["1", "2", "0"]) {
                 "1" => {
                     if !restore_targets(patched) {
-                        eprintln!("\n  Путь не убран: сначала нужно вернуть исходные файлы.");
+                        eprintln!("\n The path is not removed: first you need to return the original files.");
                         pause();
                         return;
                     }
@@ -1245,11 +1219,11 @@ fn remove_manual_path(saved: &[std::path::PathBuf]) {
         }
     }
     match crate::core::install_paths::forget(root) {
-        Ok(_) => println!("  {} Путь убран: {}", mark(Tone::Ok), display_path(root)),
-        Err(error) => operation_error("Не удалось убрать путь", &error),
+        Ok(_) => println!("  {} Path removed: {}", mark(Tone::Ok), display_path(root)),
+        Err(error) => operation_error("Couldn't clear the way.", &error),
     }
     if automatic {
-        println!("  Эта установка находится и без сохранённого пути: статус и пункты [1] и [6] по-прежнему её учитывают.");
+        println!("  This setup is without a saved path: the status and [1] and [6] points still take it into account.");
     }
     pause();
 }
@@ -1257,7 +1231,7 @@ fn remove_manual_path(saved: &[std::path::PathBuf]) {
 /// Restores the given files after the application is closed.
 fn restore_targets(targets: Vec<FoundTarget>) -> bool {
     let paths: Vec<_> = targets.iter().map(|target| target.path.clone()).collect();
-    if !ensure_application_closed(&paths, "вернуть исходные файлы", None) {
+    if !ensure_application_closed(&paths, "file back", None) {
         return false;
     }
     run_file_step(
@@ -1279,10 +1253,10 @@ fn print_found_targets(root: &Path, targets: &[FoundTarget]) {
             .filter(|relative| !relative.as_os_str().is_empty())
             .unwrap_or_else(|| Path::new(&target.name));
         let state = match check_target_state(target) {
-            BinaryState::Patched => "настроено",
-            BinaryState::Stock => "не настроено",
-            BinaryState::PartiallyPatched => "настроено частично",
-            BinaryState::Unknown => "версия не распознана",
+            BinaryState::Patched => "tuned",
+            BinaryState::Stock => "moodless",
+            BinaryState::PartiallyPatched => "partially tuned",
+            BinaryState::Unknown => "version unrecognized",
         };
         println!(
             "    {} {} — {} {}",
@@ -1314,16 +1288,13 @@ fn component_name(kind: crate::core::detector::TargetKind) -> &'static str {
 /// Asks until one of `options` is entered.
 fn choose(options: &[&'static str]) -> &'static str {
     loop {
-        let answer = prompt(&format!(
-            "  Введите {} и нажмите Enter: ",
-            options.join(", ")
-        ));
+        let answer = prompt(&format!("  Enter {} and press Enter: ", options.join(", ")));
         if let Some(option) = options.iter().find(|option| **option == answer) {
             return option;
         }
     }
 }
-/// "Antigravity (12 процессов), служебный процесс Antigravity": open programs
+/// "Antigravity (12 processes), Antigravity service process": open programs
 /// by name, each process once. PIDs only help support; they go to the log.
 fn describe_holders(holders: &[String]) -> String {
     let mut programs: Vec<(String, std::collections::BTreeSet<String>)> = Vec::new();
@@ -1357,7 +1328,7 @@ fn program_name(executable: &str) -> String {
         .unwrap_or(executable);
     let lower = name.to_lowercase();
     if lower.starts_with("language_server") {
-        "служебный процесс Antigravity".into()
+        "Antigravity service process".into()
     } else if (lower != "antigravity" && crate::core::detector::is_agy_cli_name(&lower))
         || lower.contains("antigravity-cli")
     {
@@ -1372,7 +1343,7 @@ fn program_name(executable: &str) -> String {
 }
 
 fn processes_word(count: usize) -> &'static str {
-    style::plural(count as u64, ["процесс", "процесса", "процессов"])
+    style::plural(count as u64, ["process", "processes"])
 }
 
 #[cfg(test)]
@@ -1390,7 +1361,7 @@ mod holder_tests {
         holders.push("language_server.exe (PID 38816)".into());
         assert_eq!(
             describe_holders(&holders),
-            "Antigravity (11 процессов), служебный процесс Antigravity"
+            "Antigravity (11 processes), Antigravity service process"
         );
         assert_eq!(
             describe_holders(&[
@@ -1400,18 +1371,18 @@ mod holder_tests {
                 "agy-desktop-rtc (PID 5)".into(),
                 "Code.exe (PID 4)".into(),
             ]),
-            "Antigravity IDE, Antigravity CLI (2 процесса), agy-desktop-rtc, Code"
+            "Antigravity IDE, Antigravity CLI (2 processes), agy-desktop-rtc, Code"
         );
         assert_eq!(
             [1, 2, 5, 11, 21, 22, 112].map(processes_word),
             [
-                "процесс",
-                "процесса",
-                "процессов",
-                "процессов",
-                "процесс",
-                "процесса",
-                "процессов"
+                "process",
+                "processes",
+                "processes",
+                "processes",
+                "processes",
+                "processes",
+                "processes"
             ]
         );
     }
@@ -1431,54 +1402,58 @@ fn ensure_application_closed(
     match running {
         Ok(holders) if !holders.is_empty() => {
             crate::net::relay::log_event(&format!(
-                "Открытые процессы Antigravity: {}",
+                "Antigravity: {} running processes",
                 holders.join(", ")
             ));
             println!(
                 "  {}",
-                style::status(Tone::Warn, "Antigravity сейчас открыт")
+                style::status(Tone::Warn, "Antigravity is now open.")
             );
-            println!("    Чтобы изменить его файлы, его нужно закрыть.");
+            println!("    To change his files, you have to close it.");
             println!(
                 "    {}",
                 paint(
                     Tone::Muted,
-                    &format!("Открыто: {}", describe_holders(&holders))
+                    &format!("Open: {}", describe_holders(&holders))
                 )
             );
-            println!("    Несохранённые изменения будут потеряны — сохраните работу.\n");
+            println!("    Unsaved changes will be lost - save the job.\n");
             if crate::system::env::args().len() > 1 {
                 if let Some(recorder) = attempt.as_deref_mut() {
                     recorder.record_reason("close_app", "application_open");
                 }
                 print_problem(
                     2,
-                    "Antigravity открыт",
+                    "Antigravity is open.",
                     "",
-                    Some("закройте Antigravity и повторите команду."),
+                    Some("Close Antigravity and repeat the command."),
                 );
                 return false;
             }
             #[cfg(any(windows, unix))]
-            style::menu_item("1", &format!("Закрыть Antigravity и {action}"), Tone::Ok);
+            style::menu_item("1", &format!("Close Antigravity and {action}"), Tone::Ok);
             #[cfg(not(any(windows, unix)))]
-            style::menu_item("1", &format!("Я закрыл Antigravity — {action}"), Tone::Ok);
-            style::menu_item("0", "Отмена", Tone::Plain);
+            style::menu_item(
+                "1",
+                &format!("I shut down Antigravity - {action}"),
+                Tone::Ok,
+            );
+            style::menu_item("0", "Cancellation", Tone::Plain);
             println!();
             if choose(&["1", "0"]) == "0" {
                 if let Some(recorder) = attempt.as_deref_mut() {
                     recorder.record_reason("close_app", "user_cancelled");
                 }
-                println!("  Отменено, ничего не изменено.");
+                println!("  Cancelled, nothing changed.");
                 return false;
             }
             println!();
             let closed = {
                 let progress = Progress::new();
                 #[cfg(any(windows, unix))]
-                progress.working("Закрываем Antigravity");
+                progress.working("Closing Antigravity");
                 #[cfg(not(any(windows, unix)))]
-                progress.working("Проверяем, что Antigravity закрыт");
+                progress.working("Check that Antigravity is closed.");
                 crate::system::file_lock::close_application(paths)
             };
             if let Err(error) = closed {
@@ -1486,26 +1461,29 @@ fn ensure_application_closed(
                     recorder.record_error("close_app", &error, None, None);
                 }
                 #[cfg(any(windows, unix))]
-                let message = "Не удалось закрыть Antigravity";
+                let message = "Unable to shut down Antigravity";
                 #[cfg(not(any(windows, unix)))]
-                let message = "Antigravity ещё открыт";
+                let message = "Antigravity is still open.";
                 print_problem(
                     2,
                     message,
                     &error,
-                    Some("закройте Antigravity вручную и повторите."),
+                    Some("Close Antigravity manually and repeat."),
                 );
                 print_error_details();
                 pause();
                 return false;
             }
-            println!("  {} Antigravity закрыт\n", mark(Tone::Ok));
+            println!("  {} Antigravity Closed to\n", mark(Tone::Ok));
         }
         Err(error) => {
             if let Some(recorder) = attempt {
                 recorder.record_error("close_app", &error, None, None);
             }
-            operation_error("Не удалось проверить, закрыто ли приложение", &error);
+            operation_error(
+                "It was not possible to check if the application was closed.",
+                &error,
+            );
             print_error_details();
             pause();
             return false;
@@ -1525,7 +1503,7 @@ pub fn handle_rollback() -> bool {
         if let Err(error) = recover_targets_in_path(root) {
             attempt.record_error("recover", &error, None, Some(root));
             attempt.finish(AttemptOutcome::Failed);
-            operation_error("Не удалось восстановить прерванную запись", &error);
+            operation_error("Unable to restore interrupted recording", &error);
             return false;
         }
         vec![root.clone()]
@@ -1533,7 +1511,7 @@ pub fn handle_rollback() -> bool {
         if let Err(error) = recover_installations() {
             attempt.record_error("recover", &error, None, None);
             attempt.finish(AttemptOutcome::Failed);
-            operation_error("Не удалось восстановить прерванную запись", &error);
+            operation_error("Unable to restore interrupted recording", &error);
             return false;
         }
         find_installations()
@@ -1542,8 +1520,8 @@ pub fn handle_rollback() -> bool {
     let paths: Vec<_> = targets.iter().map(|target| target.path.clone()).collect();
     clear_screen();
     banner();
-    style::screen_title("ОТКЛЮЧЕНИЕ ОБХОДА");
-    if !ensure_application_closed(&paths, "отключить обход", Some(&mut attempt)) {
+    style::screen_title("DISCUSSION OF THE WORK");
+    if !ensure_application_closed(&paths, "disable bypass", Some(&mut attempt)) {
         attempt.finish(AttemptOutcome::Stopped);
         return false;
     }
@@ -1553,9 +1531,12 @@ pub fn handle_rollback() -> bool {
         attempt.record_reason("discover", "no_targets");
         print_problem(
             2,
-            "Файлы Antigravity не найдены",
-            &format!("в папке {} нечего возвращать", display_path(&root)),
-            Some("проверьте путь к установке."),
+            "Antigravity files not found",
+            &format!(
+                "There is nothing to return in the {} folder",
+                display_path(&root)
+            ),
+            Some("Check the path to the installation."),
         );
         ok = false;
     }
@@ -1569,20 +1550,25 @@ pub fn handle_rollback() -> bool {
         );
     }
     let progress = Progress::new();
-    progress.stage(&steps, "Отключаем обход в системе", "Настройки системы");
+    progress.stage(&steps, "We're shutting down the system.", "System settings");
     let endpoint_errors = crate::core::endpoint::remove_all();
     if !endpoint_errors.is_empty() {
         progress.finish(false);
         drop(progress);
         for error in endpoint_errors {
             attempt.record_error("endpoints", &error, None, None);
-            print_problem(6, "Не удалось вернуть настройки Antigravity", &error, None);
+            print_problem(
+                6,
+                "Antigravity settings could not be returned",
+                &error,
+                None,
+            );
         }
         print_problem(
             6,
-            "Подключение оставлено включённым",
-            "без прежних настроек Antigravity потерял бы связь",
-            Some("закройте Antigravity и выберите пункт 6 ещё раз."),
+            "Connection left on",
+            "Without the previous settings, Antigravity would lose touch.",
+            Some("Close Antigravity and select 6 again."),
         );
         attempt.finish(AttemptOutcome::Failed);
         finish_setup(
@@ -1598,13 +1584,13 @@ pub fn handle_rollback() -> bool {
     match remove_dns_rules() {
         Err(error) => {
             attempt.record_error("network", &error, None, None);
-            problems.push(("Не удалось вернуть настройки подключения", error));
+            problems.push(("Could not return the connection settings", error));
         }
         Ok(()) => {
             #[cfg(windows)]
             if let Err(error) = crate::net::windows_connect::disable() {
                 attempt.record_error("network", &error, None, None);
-                problems.push(("Не удалось отключить резервный канал", error));
+                problems.push(("Cannot shut down the backup channel.", error));
             }
             #[cfg(windows)]
             crate::system::windows_connect_launch::remove_retired_browser_profile();
@@ -1617,14 +1603,16 @@ pub fn handle_rollback() -> bool {
     }
     ok &= problems.is_empty();
     let mut summary = Summary {
-        next: Some("можно открыть Antigravity — он работает так же, как до включения обхода."),
+        next: Some(
+            "You can open Antigravity - it works in the same way as before turning on the bypass.",
+        ),
         notes: Vec::new(),
         model_check_note: false,
     };
     if !ok {
         summary
             .notes
-            .push("Резервные копии исходных файлов сохранены — ничего не потеряно.".into());
+            .push("Backup copies of the original files are saved - nothing is lost.".into());
     }
     let status = if ok {
         SetupStatus::Complete
@@ -1641,12 +1629,12 @@ pub fn handle_rollback() -> bool {
     ok
 }
 
-const RESTORE_STEP: (&str, &str) = ("Возвращаем исходные файлы", "Исходные файлы Antigravity");
+const RESTORE_STEP: (&str, &str) = ("Returning the original files", "Antigravity source files");
 
 const ROLLBACK_VERDICTS: Verdicts = (
-    "Готово — обход отключён",
-    "Обход отключён, но есть замечания",
-    "Обход отключён не полностью",
+    "Ready, bypass turned off.",
+    "The circumvention is off, but there are comments",
+    "Bypass is not fully disabled.",
 );
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1735,27 +1723,27 @@ fn model_explanation(state: crate::model_status::State) -> Option<&'static str> 
     use crate::model_status::State;
     match state {
         State::LicenseRequired => Some(
-            "Это ограничение лицензии на стороне аккаунта Google (#3501), а не ошибка обхода. \
-             Сетевой обход работает — проверьте подписку или войдите под другим аккаунтом; Issue создавать не нужно.",
+            "This is a license restriction on the Google account side (#3501), not a bypass error.
+             Network bypass works – check your subscription or sign in under another account; Issue is not required to create.",
         ),
         State::VerificationRequired => Some(
-            "Google запросил верификацию аккаунта (ограничение на стороне аккаунта, не ошибка обхода). \
-             Пройдите проверку в аккаунте Google или используйте другой аккаунт; Issue создавать не нужно.",
+            "Google has requested account verification (account-side restriction, not circumvention error).
+             Check your Google account or use another account; no Issue is required.",
         ),
         State::AccountIneligible => Some(
-            "Google отклонил сам аккаунт (not eligible for Gemini Code Assist). \
-             Это ограничение на стороне аккаунта Google, а не патчера — попробуйте другой Google-аккаунт.",
+            "Google has rejected the account itself (not eligible for Gemini Code Assist).
+             This is a restriction on the Google account side, not the patcher side - try a different Google account.",
         ),
         State::RateLimited => Some(
-            "Достигнут лимит запросов (квота) аккаунта Google. Подождите сброса лимита или смените модель — это не ошибка обхода.",
+            "You've reached your Google account query limit. Wait until you reset the limit or change the model, it's not a bypass error.",
         ),
         State::DeadLocalProxy => Some(
-            "Клиент пытается подключиться через неработающий локальный прокси (127.0.0.1). \
-             Проверьте системный прокси, переменные HTTP_PROXY/HTTPS_PROXY и jetski.cloudCodeUrl в settings.json.",
+            "The client tries to connect through a broken local proxy (127.0.0.1).
+             Check the system proxy, HTTP_PROXY/HTTPS_PROXY and jetski.cloudCodeUrl variables in settings.json.",
         ),
         State::RegionBlocked => Some(
-            "Google API вернул региональный отказ (HTTP 400). Проверьте, что выше нет утечки на прямой IP Google, \
-             отключите VPN или повторите пункт 1 для смены релея.",
+            "Google API has returned a regional failure (HTTP 400).
+             Turn off the VPN or repeat paragraph 1 to change the relay.",
         ),
         _ => None,
     }
@@ -1768,16 +1756,16 @@ fn report_stop_warning(state: crate::model_status::State) -> Option<&'static str
     }
     match state {
         State::LicenseRequired => Some(
-            "В журнале обнаружена ошибка лицензии Google (#3501 / SUBSCRIPTION_REQUIRED). \
-             Это ограничение аккаунта Google, а не ошибка обхода.",
+            "A Google License Error (#3501/ SUBSCRIPTION_REQUIRED) was found in the journal.
+             This is a Google account restriction, not a crawl error.",
         ),
         State::VerificationRequired => Some(
-            "В журнале обнаружен запрос верификации аккаунта Google (Verification Required). \
-             Это проверка безопасности аккаунта Google, а не ошибка обхода.",
+            "In the log found a request for verification of Google account (Verification Required).
+             This is a Google account security check, not a bypass error.",
         ),
         State::AccountIneligible => Some(
-            "В журнале обнаружен отказ по аккаунту Google (AccountIneligible / not eligible). \
-             Это ограничение самого аккаунта Google, а не ошибка патчера или обхода.",
+            "In the journal found a refusal on the account of Google (AccountIneligible / not eligible).
+             This is a restriction of the Google account itself, not a patcher or bypass error.",
         ),
         _ => None,
     }
@@ -1809,7 +1797,7 @@ fn merge_dead_proxy_descriptions(
                     .contains(&item.key.to_ascii_uppercase())
                     || (item.source
                         == crate::net::compatibility::ProxySettingSource::WindowsWinInet
-                        && label.contains("системный прокси")))
+                        && label.to_ascii_lowercase().contains("system proxy")))
         });
         if !already_covered {
             lines.push(label.clone());
@@ -2003,35 +1991,39 @@ fn prompt_doctor_repairs(diagnosis: &crate::doctor::DoctorReport) {
         "\n  {}",
         style::bold(&paint(
             Tone::Accent,
-            "Доступны безопасные автоисправления (с резервной копией):"
+            "Safe auto fixes are available (with backup):"
         ))
     );
     for (idx, action) in mutating.iter().enumerate() {
         println!("    {}. {}", idx + 1, action.preview_ru());
     }
     println!();
-    style::menu_item("1", "Применить указанные исправления", Tone::Ok);
-    style::menu_item("0", "Пропустить — ничего не менять", Tone::Plain);
+    style::menu_item("1", "Apply these corrections", Tone::Ok);
+    style::menu_item("0", "To skip - to change nothing", Tone::Plain);
     println!();
     if choose(&["1", "0"]) == "1" {
         for action in &mutating {
             match crate::doctor::apply_fix(action) {
                 Ok(outcome) => {
-                    let tone = if outcome.applied { Tone::Ok } else { Tone::Warn };
+                    let tone = if outcome.applied {
+                        Tone::Ok
+                    } else {
+                        Tone::Warn
+                    };
                     println!("  {} {}", mark(tone), outcome.summary_ru);
                     for detail in &outcome.details {
                         println!("    {} {detail}", style::BULLET);
                     }
                     if let Some(backup) = &outcome.backup_path {
                         println!(
-                            "    {} Резервная копия: {}",
-                            paint(Tone::Muted, "Бэкап:"),
+                            "    {} Backup: {}",
+                            paint(Tone::Muted, "Backup:"),
                             display_path(backup)
                         );
                     }
                 }
                 Err(error) => {
-                    operation_error("Не удалось выполнить автоисправление", &error);
+                    operation_error("Failed to perform auto-correction", &error);
                 }
             }
         }
@@ -2047,16 +2039,16 @@ pub fn handle_doctor(json_output: bool, apply_fixes: bool) -> bool {
                 return true;
             }
             Err(error) => {
-                eprintln!("Не удалось сформировать JSON-отчёт Auto-Doctor: {error}");
+                eprintln!("JSON Report: Auto-Doctor: {error}");
                 return false;
             }
         }
     }
     banner();
-    style::screen_title("AUTO-DOCTOR — ДИАГНОСТИКА И РЕМОНТ");
+    style::screen_title("Auto-Doctor: Diagnostics and repair");
     let (_, report) = {
         let progress = Progress::new();
-        progress.working("Собираем и анализируем диагностику системы");
+        progress.working("We collect and analyze system diagnostics");
         crate::doctor::collect_and_analyze()
     };
     crate::doctor::render_report(&report);
@@ -2066,7 +2058,7 @@ pub fn handle_doctor(json_output: bool, apply_fixes: bool) -> bool {
             "\n  {}",
             style::bold(&paint(
                 Tone::Accent,
-                "Применение безопасных автоисправлений (--fix):"
+                "Application of Safe Auto Corrections (--fix):"
             ))
         );
         return crate::doctor::run_explicit_fixes(&report);
@@ -2085,8 +2077,8 @@ pub fn handle_doctor(json_output: bool, apply_fixes: bool) -> bool {
     }
     if report.has_mutating_fixes() {
         println!(
-            "\n  {} Для применения безопасных автоисправлений (с бэкапом) запустите: antigravity-bypass-russia doctor --fix",
-            paint(Tone::Accent, "Подсказка:")
+            "\n  {} For safe auto fixes (with backup) run: antigravity-bypass-russia doctor --fix",
+            paint(Tone::Accent, "Hint:")
         );
     }
     report.healthy
@@ -2095,23 +2087,23 @@ pub fn handle_doctor(json_output: bool, apply_fixes: bool) -> bool {
 fn format_transport_error(raw: &str) -> String {
     let cleaned = readable_cause(raw);
     if cleaned.is_empty() {
-        return "неизвестная ошибка".to_owned();
+        return "Unknown error".to_owned();
     }
     let lower = cleaned.to_lowercase();
     if lower.contains("http header exceeds") {
-        return "сервер прислал слишком большой заголовок ответа".to_owned();
+        return "The server sent an oversized response header.".to_owned();
     }
     if lower.contains("timed out")
         || lower.contains("timeout")
-        || lower.contains("общий срок проверки истёк")
+        || lower.contains("overall check timed out")
     {
-        return "превышено время ожидания ответа".to_owned();
+        return "connection timed out".to_owned();
     }
     if lower.contains("connection refused")
-        || lower.contains("активно отверг")
-        || lower.contains("подключение не установлено")
+        || lower.contains("vigorously")
+        || lower.contains("Connection not established")
     {
-        return "соединение отклонено".to_owned();
+        return "connection rejected".to_owned();
     }
     if lower.contains("unexpected eof")
         || lower.contains("http write: eof")
@@ -2119,9 +2111,9 @@ fn format_transport_error(raw: &str) -> String {
         || lower.contains("connection reset")
         || lower.contains("broken pipe")
         || lower.contains("forcibly closed")
-        || lower.contains("принудительно разорвал")
+        || lower.contains("forcedly")
     {
-        return "соединение оборвалось (возможно, вмешательство сети, VPN или zapret)".to_owned();
+        return "The connection was interrupted (possibly by a VPN, zapret, or other network interference)".to_owned();
     }
     if lower.contains("tls/certificate")
         || lower.contains("certificate")
@@ -2129,31 +2121,31 @@ fn format_transport_error(raw: &str) -> String {
         || lower.starts_with("tls:")
         || lower.contains("ssl")
     {
-        return "ошибка защищённого соединения (TLS/сертификат)".to_owned();
+        return "Secure connection error (TLS or certificate check)".to_owned();
     }
     if lower.starts_with("dns:")
         || lower.contains("no such host")
         || lower.contains("failed to lookup")
         || lower.contains("name or service not known")
         || lower.contains("temporary failure in name resolution")
-        || lower.contains("такой хост неизвестен")
+        || lower.contains("host unknown")
     {
-        return "не удалось определить адрес сервера (ошибка DNS)".to_owned();
+        return "Failure to identify the server address (DNS error)".to_owned();
     }
     if lower.contains("network is unreachable")
         || lower.contains("host is unreachable")
         || lower.contains("no route to host")
     {
-        return "сеть недоступна".to_owned();
+        return "Network unreachable".to_owned();
     }
     if lower.contains("invalid status line") || lower.contains("invalid final status") {
-        return "некорректный ответ сервера".to_owned();
+        return "Invalid server response".to_owned();
     }
     if let Some(code) = cleaned
         .strip_prefix("HTTP ")
         .filter(|rest| rest.len() == 3 && rest.chars().all(|c| c.is_ascii_digit()))
     {
-        return format!("ошибка на стороне сервера (HTTP {code})");
+        return format!("Server-side error (HTTP {code})");
     }
     cleaned
 }
@@ -2164,7 +2156,12 @@ fn format_agent_status_lines(
 ) -> (Vec<(bool, String)>, bool) {
     let classified: Vec<_> = reports
         .iter()
-        .map(|report| (report, classify_conn_report(report, daily_active_and_healthy)))
+        .map(|report| {
+            (
+                report,
+                classify_conn_report(report, daily_active_and_healthy),
+            )
+        })
         .collect();
     if !classified.is_empty()
         && classified
@@ -2176,7 +2173,7 @@ fn format_agent_status_lines(
             vec![(
                 false,
                 format!(
-                    "  {} Серверы Antigravity ({total} из {total}): связь есть",
+                    "  {} Antigravity servers ({total} of {total}): reachable",
                     mark(Tone::Ok)
                 ),
             )],
@@ -2190,13 +2187,13 @@ fn format_agent_status_lines(
         let label = capitalized(crate::net::server_label(&report.host));
         match verdict {
             ConnVerdict::Ok => {
-                lines.push((false, format!("  {} {label}: связь есть", mark(Tone::Ok))));
+                lines.push((false, format!("  {}  {label}: reachable", mark(Tone::Ok))));
             }
             ConnVerdict::PrimarySkippedMuted => {
                 lines.push((
                     false,
                     format!(
-                        "  {} {label}: недоступен, используется резервный daily — это штатно",
+                        "  {}  {label}: Unavailable, backup daily is used",
                         mark(Tone::Muted)
                     ),
                 ));
@@ -2209,7 +2206,7 @@ fn format_agent_status_lines(
                 lines.push((
                     true,
                     format!(
-                        "  {} {label}: трафик идёт напрямую на Google{suffix} в обход прокси",
+                        "  {}  {label}: Traffic goes directly to Google{suffix} bypassing the proxy",
                         mark(Tone::Error)
                     ),
                 ));
@@ -2223,7 +2220,7 @@ fn format_agent_status_lines(
                 lines.push((
                     false,
                     format!(
-                        "  {} {label}: перехвачено VPN в режиме TUN{suffix}",
+                        "  {}  {label}: intercepted by the VPN in TUN mode{suffix}",
                         mark(Tone::Warn)
                     ),
                 ));
@@ -2236,7 +2233,7 @@ fn format_agent_status_lines(
                 lines.push((
                     false,
                     format!(
-                        "  {} {label}: используется IPv6{suffix} — возможна утечка региона",
+                        "  {}  {label}: IPv6{suffix} is used - possible leakage of the region",
                         mark(Tone::Warn)
                     ),
                 ));
@@ -2245,7 +2242,7 @@ fn format_agent_status_lines(
                 let detail = format_transport_error(report.error.as_deref().unwrap_or(""));
                 lines.push((
                     true,
-                    format!("  {} {label}: нет связи ({detail})", mark(Tone::Error)),
+                    format!("  {}  {label}: unreachable ({detail})", mark(Tone::Error)),
                 ));
                 agent_ok = false;
             }
@@ -2262,19 +2259,23 @@ fn format_web_status_lines(
     let aistudio_verdict = classify_conn_report(aistudio, false);
     if gemini_verdict == ConnVerdict::Ok && aistudio_verdict == ConnVerdict::Ok {
         return vec![format!(
-            "  {} Веб-сервисы (Gemini, AI Studio): связь есть",
+            "  {} Web services (Gemini, AI Studio): reachable",
             mark(Tone::Ok)
         )];
     }
 
-    let mut lines = vec!["  Веб-сервисы (Gemini / AI Studio):".to_owned()];
+    let mut lines = vec!["  Web Services (Gemini/AI Studio):".to_owned()];
     for (report, verdict, label) in [
         (gemini, gemini_verdict, "Gemini (gemini.google.com)"),
-        (aistudio, aistudio_verdict, "AI Studio (aistudio.google.com)"),
+        (
+            aistudio,
+            aistudio_verdict,
+            "AI Studio (aistudio.google.com)",
+        ),
     ] {
         match verdict {
             ConnVerdict::Ok => {
-                lines.push(format!("    {} {label}: связь есть", mark(Tone::Ok)));
+                lines.push(format!("    {}  {label}: reachable", mark(Tone::Ok)));
             }
             ConnVerdict::DirectGoogleLeak { ip } => {
                 let suffix = ip
@@ -2282,7 +2283,7 @@ fn format_web_status_lines(
                     .map(|ip| format!(" ({ip})"))
                     .unwrap_or_default();
                 lines.push(format!(
-                    "    {} {label}: трафик идёт напрямую на Google{suffix}",
+                    "    {}  {label}: Traffic goes directly to Google{suffix}",
                     mark(Tone::Error)
                 ));
             }
@@ -2292,7 +2293,7 @@ fn format_web_status_lines(
                     .map(|ip| format!(" ({ip})"))
                     .unwrap_or_default();
                 lines.push(format!(
-                    "    {} {label}: перехвачено VPN в режиме TUN{suffix}",
+                    "    {}  {label}: intercepted by the VPN in TUN mode{suffix}",
                     mark(Tone::Warn)
                 ));
             }
@@ -2302,14 +2303,14 @@ fn format_web_status_lines(
                     .map(|ip| format!(" ({ip})"))
                     .unwrap_or_default();
                 lines.push(format!(
-                    "    {} {label}: используется IPv6{suffix} — возможна утечка региона",
+                    "    {}  {label}: IPv6{suffix} is used - possible leakage of the region",
                     mark(Tone::Warn)
                 ));
             }
             ConnVerdict::Error => {
                 let detail = format_transport_error(report.error.as_deref().unwrap_or(""));
                 lines.push(format!(
-                    "    {} {label}: нет связи ({detail})",
+                    "    {}  {label}: unreachable ({detail})",
                     mark(Tone::Warn)
                 ));
             }
@@ -2327,15 +2328,15 @@ fn format_network_status(
 ) -> Option<(Tone, String)> {
     let mut parts = Vec::new();
     if fake_ip_active {
-        parts.push("обнаружен VPN (режим TUN)");
+        parts.push("VPN (TUN mode) detected");
     } else if vpn_active {
-        parts.push("активен VPN");
+        parts.push("active VPN");
     }
     if dead_proxy_found {
-        parts.push("неработающий локальный прокси");
+        parts.push("idle local proxy");
     }
     if zapret_detected {
-        parts.push("обнаружен zapret");
+        parts.push("detected zapret");
     }
     if parts.is_empty() {
         return None;
@@ -2345,15 +2346,18 @@ fn format_network_status(
     } else {
         Tone::Warn
     };
-    Some((tone, format!("  {} Сеть: {}", mark(tone), parts.join("; "))))
+    Some((
+        tone,
+        format!("  {} Network: {}", mark(tone), parts.join("; ")),
+    ))
 }
 
 fn diagnostics_model_label(observation: &crate::model_status::Observation) -> &'static str {
     use crate::model_status::State;
     match observation.state {
-        State::StreamStarted => "есть ответы за последние 15 мин",
-        State::NoRecentEvents => "нет запросов за последние 15 мин",
-        State::NoLogs => "журналы пока не найдены",
+        State::StreamStarted => "There are answers in the last 15 minutes.",
+        State::NoRecentEvents => "No requests for the last 15 minutes",
+        State::NoLogs => "journals not found yet",
         _ => observation.label(),
     }
 }
@@ -2363,20 +2367,22 @@ fn model_context_notes(observation: &crate::model_status::Observation) -> Vec<&'
     let mut notes = Vec::new();
     match observation.state {
         State::NoRecentEvents | State::NoLogs => {
-            notes.push("Откройте Antigravity и отправьте короткий запрос.");
+            notes.push("Open Antigravity and submit a short request.");
         }
         State::StreamStarted => {
-            notes.push("Начало ответа не подтверждает его завершение.");
+            notes.push("The beginning of the answer does not confirm its completion.");
             if observation.last_failure.is_some() {
                 notes.push(
-                    "Ранее за последние 15 минут была ошибка; начало нового ответа её не опровергает.",
+                    "There has been a mistake in the past 15 minutes; starting a new answer doesn't disprove it.",
                 );
             }
         }
         _ => {}
     }
     if observation.partial {
-        notes.push("Прочитана только часть журналов; сведения могут быть неполными.");
+        notes.push(
+            "Only a portion of the journals have been read; the information may be incomplete.",
+        );
     }
     notes
 }
@@ -2401,7 +2407,7 @@ fn diagnosis_covers_model_state(
 pub fn handle_diagnostics() -> bool {
     clear_screen();
     banner();
-    style::screen_title("ПРОВЕРКА ПОДКЛЮЧЕНИЯ");
+    style::screen_title("Verification of the Conclusion");
     // Run log inspection, web probes and local service/network checks alongside
     // the Agent probes so diagnostics stays within one short wait.
     let observation_job = std::thread::spawn(crate::model_status::snapshot);
@@ -2498,7 +2504,7 @@ pub fn handle_diagnostics() -> bool {
     });
     let reports = {
         let progress = Progress::new();
-        progress.working("Проверяем связь с серверами Google");
+        progress.working("Checking the connection with Google servers");
         crate::net::health::probe_all()
     };
     let daily_active_and_healthy = daily_mode_active() && daily_is_healthy(&reports);
@@ -2515,8 +2521,8 @@ pub fn handle_diagnostics() -> bool {
             relay_ok: false,
             dns_health_ok: false,
             matches_current: None,
-            registered: Err("ошибка проверки".into()),
-            running: Err("ошибка проверки".into()),
+            registered: Err("check-in".into()),
+            running: Err("check-in".into()),
             foreign_owners: Vec::new(),
             foreign_127_65_71_1: false,
             rules: 0,
@@ -2565,28 +2571,28 @@ pub fn handle_diagnostics() -> bool {
     if local.relay_ok && (local.dns_health_ok || local.matches_current == Some(false)) {
         if local.matches_current == Some(false) {
             println!(
-                "  {} Служба обхода: работает устаревшая версия (выполните пункт 1)",
+                "  {} bypass service: an outdated version is running (follow paragraph 1)",
                 mark(Tone::Warn)
             );
         } else if local.listen_ip.to_string() != crate::net::relay::LISTEN_IP {
             println!(
-                "  {} Служба обхода: работает ({}:{})",
+                "  {} bypass service: working ({}:{})",
                 mark(Tone::Ok),
                 local.listen_ip,
                 crate::net::relay::LISTEN_PORT
             );
         } else {
-            println!("  {} Служба обхода: работает", mark(Tone::Ok));
+            println!("  {} bypass service: working", mark(Tone::Ok));
         }
     } else if local.relay_ok && !local.dns_health_ok {
         if has_foreign_port53 {
             eprintln!(
-                "  {} Служба обхода: конфликт на порту 53",
+                "  {} Bypass service: conflict at port 53",
                 mark(Tone::Error)
             );
         } else {
             eprintln!(
-                "  {} Служба обхода: локальный DNS заблокирован фаерволом, антивирусом или VPN",
+                "  {} bypass service: local DNS blocked by firewall, antivirus or VPN",
                 mark(Tone::Error)
             );
         }
@@ -2594,31 +2600,31 @@ pub fn handle_diagnostics() -> bool {
     } else if matches!(local.running, Ok(true)) {
         if has_foreign_port53 {
             eprintln!(
-                "  {} Служба обхода: запущена, но порт 53 занят другой программой",
+                "  {} Bypass service: Launched, but port 53 is occupied by another program",
                 mark(Tone::Error)
             );
         } else {
             eprintln!(
-                "  {} Служба обхода: запущена, но не отвечает",
+                "  {} bypass service: running but not responding",
                 mark(Tone::Error)
             );
         }
         relay_failed = true;
     } else if has_foreign_port53 {
         eprintln!(
-            "  {} Служба обхода: не отвечает (порт 53 занят другой программой)",
+            "  {} bypass service: does not respond (port 53 is occupied by another program)",
             mark(Tone::Error)
         );
         relay_failed = true;
     } else if bypass_configured {
         eprintln!(
-            "  {} Служба обхода: не запущена при включённом обходе",
+            "  {} Bypass service: not started with the bypass enabled",
             mark(Tone::Error)
         );
         relay_failed = true;
     } else {
         println!(
-            "  {} Служба обхода: выключена (для включения выберите пункт 1)",
+            "  {} Bypass service: turned off (select 1 to enable)",
             mark(Tone::Muted)
         );
     }
@@ -2632,7 +2638,7 @@ pub fn handle_diagnostics() -> bool {
         _ => Tone::Muted,
     };
     println!(
-        "  {} Модель: {}",
+        "  {} Model: {}",
         mark(obs_tone),
         diagnostics_model_label(&observation)
     );
@@ -2665,7 +2671,7 @@ pub fn handle_diagnostics() -> bool {
     }
 
     for report in reports.iter().chain([&gemini_report, &aistudio_report]) {
-        crate::net::relay::log_event(&format!("Диагностика: {report:?}"));
+        crate::net::relay::log_event(&format!("Diagnosis: {report:?}"));
     }
     #[cfg(windows)]
     crate::net::relay::log_event(&format!(
@@ -2701,7 +2707,7 @@ pub fn handle_diagnostics() -> bool {
 pub fn handle_save_diagnostics(directory: Option<&std::path::Path>) -> bool {
     if let Some(path) = directory {
         if !path.is_dir() {
-            eprintln!("  Не удалось сохранить диагностику: Каталог для отчёта не существует");
+            eprintln!("  Could not save diagnostics: the destination directory does not exist");
             return false;
         }
     }
@@ -2714,7 +2720,7 @@ pub fn handle_save_diagnostics(directory: Option<&std::path::Path>) -> bool {
                 paint(Tone::Warn, &crate::update_check::format_notice(&update))
             );
             println!(
-                "    Обновите утилиту до v{} перед отправкой нового Issue — возможно, проблема уже исправлена.",
+                "    Update the utility to v{} before sending a new Issue - the problem may have already been fixed.",
                 update.latest_version
             );
         }
@@ -2725,31 +2731,31 @@ pub fn handle_save_diagnostics(directory: Option<&std::path::Path>) -> bool {
         println!(
             "  {} {}",
             mark(Tone::Warn),
-            style::bold(&paint(Tone::Warn, "Внимание перед созданием Issue:"))
+            style::bold(&paint(Tone::Warn, "Attention before creating Issue:"))
         );
         println!("    {warning}");
         println!(
-            "    Если проблема связана только с этим сообщением, создавать Issue не требуется."
+            "    If the problem is related only to this message, creating an Issue is not required."
         );
         if interactive {
             println!();
-            style::menu_item("1", "Всё равно сохранить отчёт диагностики", Tone::Plain);
-            style::menu_item("0", "Отмена — вернуться в меню", Tone::Ok);
+            style::menu_item("1", "Keep the diagnostic report anyway.", Tone::Plain);
+            style::menu_item("0", "Cancellation - Return to the menu", Tone::Ok);
             println!();
             if choose(&["1", "0"]) == "0" {
                 return false;
             }
         }
     }
-    println!("\n  Собираем диагностику подключения и приложения…");
-    println!("  Отчёт сохраняется локально; тексты переписок и токены не включаются.");
+    println!("\n Collecting connection and application diagnostics");
+    println!("  The report is stored locally; correspondence texts and tokens are not included.");
     let (raw, diagnosis) = crate::doctor::collect_and_analyze();
     let ok = match crate::doctor::save_report(directory, &raw) {
         Ok(path) => {
-            println!("\n  Диагностика сохранена:\n  {}", display_path(&path));
+            println!("\n Diagnostics saved:\n  {}", display_path(&path));
             crate::doctor::print_issue_summary_header(&diagnosis);
             crate::doctor::render_compact(&diagnosis);
-            println!("\n  Файл можно приложить к Issue.");
+            println!("The\n file can be attached to Issue.");
             if interactive
                 && (diagnosis.has_mutating_fixes() || !diagnosis.guided_fixes().is_empty())
             {
@@ -2758,7 +2764,7 @@ pub fn handle_save_diagnostics(directory: Option<&std::path::Path>) -> bool {
             true
         }
         Err(error) => {
-            eprintln!("  Не удалось сохранить диагностику: {error}");
+            eprintln!("  Could not save diagnostics: {error}");
             false
         }
     };
@@ -2826,7 +2832,9 @@ mod diagnostics_ui_tests {
                 ip: Some("240.1.1.1".into())
             }
         );
-        assert!(crate::net::egress::is_fake_ip("198.18.0.1".parse().unwrap()));
+        assert!(crate::net::egress::is_fake_ip(
+            "198.18.0.1".parse().unwrap()
+        ));
         assert!(crate::net::egress::is_fake_ip(
             "198.19.255.254".parse().unwrap()
         ));
@@ -2861,7 +2869,7 @@ mod diagnostics_ui_tests {
         // #105: unreachable primary cloudcode-pa is Muted (not error) when daily is active & healthy.
         let primary_down = ConnReport {
             host: crate::net::provider::PRIMARY_CLOUD_CODE.into(),
-            error: Some("TLS: общий срок проверки истёк".into()),
+            error: Some("TLS: Total Verification Deadline Expired".into()),
             ..Default::default()
         };
         assert_eq!(
@@ -2927,28 +2935,28 @@ mod diagnostics_ui_tests {
         ];
         let platform = vec![
             "HTTPS_PROXY=127.0.0.1:53129".to_owned(),
-            "системный прокси 127.0.0.1:7890".to_owned(),
-            "системный прокси 127.0.0.1:9999".to_owned(),
+            "System proxy 127.0.0.1:7890".to_owned(),
+            "System proxy 127.0.0.1:9999".to_owned(),
         ];
         let merged = merge_dead_proxy_descriptions(&compat, &platform);
         assert_eq!(merged.len(), 3);
         assert!(merged[0].contains("HTTPS_PROXY") && merged[0].contains("53129"));
         assert!(merged[1].contains("WinINET") && merged[1].contains("7890"));
-        assert_eq!(merged[2], "системный прокси 127.0.0.1:9999");
+        assert_eq!(merged[2], "System proxy 127.0.0.1:9999");
     }
 
     #[test]
     fn advice_for_distinguishes_wfp_block_and_self_explanatory_conflicts() {
         let wfp = advice_for(
-            "Локальный UDP-порт 53 службы (127.0.0.53:53) заблокирован фаерволом, антивирусом или VPN (WFP)",
+            "Local UDP port 53 services (127.0.0.53:53) blocked by firewall, antivirus or VPN (WFP)",
         );
-        assert!(wfp.unwrap().contains("фаервола"));
+        assert!(wfp.unwrap().contains("firewall"));
         assert_eq!(
-            advice_for("Обрыв TLS. Добавьте домены Google AI / IP релеев в исключения zapret"),
+            advice_for("Add Google AI/IP relay domains to zapret exceptions"),
             None
         );
         assert_eq!(
-            advice_for("Запущен чужой ag_dns.exe — остановите его вручную"),
+            advice_for("Alien ag_dns.exe Launched – Stop It Manually"),
             None
         );
     }
@@ -2970,7 +2978,9 @@ mod diagnostics_ui_tests {
         assert!(ok);
         assert_eq!(lines.len(), 1);
         assert!(
-            lines[0].1.contains("Серверы Antigravity (4 из 4): связь есть"),
+            lines[0]
+                .1
+                .contains("Antigravity servers (4 of 4): reachable"),
             "{}",
             lines[0].1
         );
@@ -2984,18 +2994,22 @@ mod diagnostics_ui_tests {
         assert!(!ok);
         assert_eq!(expanded.len(), 4);
         assert!(
-            expanded[0].1.contains("слишком большой заголовок ответа"),
+            expanded[0].1.contains("oversized response header"),
             "{}",
             expanded[0].1
         );
-        assert!(!expanded[0].1.contains("HTTP header exceeds"), "{}", expanded[0].1);
+        assert!(
+            !expanded[0].1.contains("HTTP header exceeds"),
+            "{}",
+            expanded[0].1
+        );
 
         let gemini_ok = ok_report("gemini.google.com");
         let aistudio_ok = ok_report("aistudio.google.com");
         let web_ok = format_web_status_lines(&gemini_ok, &aistudio_ok);
         assert_eq!(web_ok.len(), 1);
         assert!(
-            web_ok[0].contains("Веб-сервисы (Gemini, AI Studio): связь есть"),
+            web_ok[0].contains("Web services (Gemini, AI Studio): reachable"),
             "{}",
             web_ok[0]
         );
@@ -3005,33 +3019,37 @@ mod diagnostics_ui_tests {
         let web_expanded = format_web_status_lines(&gemini_fail, &aistudio_ok);
         assert_eq!(web_expanded.len(), 3);
         assert!(
-            web_expanded[1].contains("соединение оборвалось"),
+            web_expanded[1].contains("connection was interrupted"),
             "{}",
             web_expanded[1]
         );
     }
 
     #[test]
-    fn transport_errors_network_line_and_model_notes_are_plain_russian() {
+    fn transport_errors_network_line_and_model_notes_use_plain_english() {
         assert!(format_transport_error("HTTP header exceeds 16 KiB")
-            .contains("слишком большой заголовок"));
-        assert!(format_transport_error("TCP: connection timed out (os error 10060)")
-            .contains("превышено время ожидания"));
-        assert!(format_transport_error("TCP: Connection refused (os error 10061)")
-            .contains("соединение отклонено"));
+            .contains("oversized response header"));
+        assert!(
+            format_transport_error("TCP: connection timed out (os error 10060)")
+                .contains("connection timed out")
+        );
+        assert!(
+            format_transport_error("TCP: Connection refused (os error 10061)")
+                .contains("connection rejected")
+        );
         assert!(format_transport_error("TLS/certificate: unexpected eof")
-            .contains("соединение оборвалось"));
+            .contains("connection was interrupted"));
         assert!(format_transport_error("TLS/certificate: unknown issuer")
-            .contains("защищённого соединения"));
+            .contains("Secure connection error"));
         assert_eq!(
             format_transport_error("HTTP 502"),
-            "ошибка на стороне сервера (HTTP 502)"
+            "Server-side error (HTTP 502)"
         );
 
         assert_eq!(format_network_status(false, false, false, false), None);
         let (tone, line) = format_network_status(true, true, false, false).unwrap();
         assert_eq!(tone, Tone::Warn);
-        assert!(line.contains("Сеть: обнаружен VPN (режим TUN)"), "{line}");
+        assert!(line.contains("Network: VPN (TUN mode) detected"), "{line}");
 
         let make_obs = |state: State| crate::model_status::Observation {
             state,
@@ -3043,11 +3061,11 @@ mod diagnostics_ui_tests {
         };
         let idle_notes = model_context_notes(&make_obs(State::NoRecentEvents));
         assert_eq!(idle_notes.len(), 1);
-        assert!(idle_notes[0].contains("Откройте Antigravity"));
+        assert!(idle_notes[0].contains("Open Antigravity"));
 
         let stream_notes = model_context_notes(&make_obs(State::StreamStarted));
         assert_eq!(stream_notes.len(), 1);
-        assert!(stream_notes[0].contains("Начало ответа не подтверждает"));
+        assert!(stream_notes[0].contains("The beginning of the answer does not confirm"));
 
         assert!(model_context_notes(&make_obs(State::RegionBlocked)).is_empty());
     }
@@ -3067,18 +3085,18 @@ pub fn run_app() {
             );
         }
 
-        style::menu_item("1", "Включить обход", Tone::Ok);
-        style::menu_item("2", "Настроить только файлы приложения", Tone::Plain);
-        style::menu_item("3", "Настроить только подключение", Tone::Plain);
-        style::menu_item("4", "Пути к Antigravity", Tone::Plain);
-        style::menu_item("5", "Проверить подключение (Auto-Doctor)", Tone::Accent);
-        style::menu_item("6", "Отключить обход", Tone::Error);
-        style::menu_item("7", "Сохранить диагностику", Tone::Plain);
+        style::menu_item("1", "Enable bypass", Tone::Ok);
+        style::menu_item("2", "Configure application files only", Tone::Plain);
+        style::menu_item("3", "Configure connection only", Tone::Plain);
+        style::menu_item("4", "Antigravity paths", Tone::Plain);
+        style::menu_item("5", "Check connection (Auto-Doctor)", Tone::Accent);
+        style::menu_item("6", "Disable bypass", Tone::Error);
+        style::menu_item("7", "Save diagnostics", Tone::Plain);
         println!();
-        style::menu_item("0", "Выход", Tone::Plain);
+        style::menu_item("0", "Exit", Tone::Plain);
         println!();
 
-        match prompt("  Выберите действие [0-7]: ").as_str() {
+        match prompt("  Choose an option [0-7]: ").as_str() {
             "1" => {
                 handle_unlock_all();
             }
@@ -3103,7 +3121,7 @@ pub fn run_app() {
                 break;
             }
             _ => {
-                println!("  {}", paint(Tone::Error, "Неверный выбор."));
+                println!("  {}", paint(Tone::Error, "Wrong choice."));
                 std::thread::sleep(std::time::Duration::from_millis(400));
             }
         }

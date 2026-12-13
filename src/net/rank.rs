@@ -53,8 +53,8 @@ impl FailureStage {
                 "issuer",
                 "self signed",
                 "self-signed",
-                "сертифик",
-                "довер",
+                "certificate",
+                "trustee",
             ]
             .iter()
             .any(|word| detail.contains(word));
@@ -82,29 +82,29 @@ impl FailureStage {
 
     fn label(self) -> &'static str {
         match self {
-            Self::NoAddresses => "DNS не вернул адресов",
-            Self::Tcp => "нет TCP-подключения",
-            Self::Tls => "обрыв TLS",
-            Self::Certificate => "сертификат не прошёл проверку",
-            Self::Http => "сервер отвечает ошибкой HTTP 5xx",
+            Self::NoAddresses => "DNS returned no addresses",
+            Self::Tcp => "no TCP connection",
+            Self::Tls => "TLS connection dropped",
+            Self::Certificate => "certificate verification failed",
+            Self::Http => "server returned HTTP 5xx",
         }
     }
 
     fn advice(self) -> &'static str {
         match self {
             Self::NoAddresses => {
-                "Проверьте подключение к интернету и повторите. Если не поможет, добавьте другой DNS-провайдер в network.json"
+                "Check your Internet connection and repeat. If it doesn't work, add another DNS provider to network.json."
             }
             Self::Tcp => {
-                "Проверьте, не блокируют ли подключение файрвол, антивирус или VPN с Kill Switch, и повторите через несколько минут"
+                "Check to see if the firewall, antivirus, or VPN connection is blocked from Kill Switch, and repeat after a few minutes."
             }
             Self::Tls => {
-                "Похоже на блокировку по имени сайта у интернет-провайдера. Повторите позже, попробуйте другую сеть (например, мобильный интернет) или VPN с обфускацией трафика"
+                "It's like a lockdown on an ISP's website name. Repeat later, try another network (e.g., mobile internet) or a VPN that obfuscates traffic."
             }
             Self::Certificate => {
-                "Если антивирус проверяет HTTPS-трафик, отключите эту проверку или добавьте исключение для *.googleapis.com"
+                "If the antivirus checks HTTPS traffic, disable this check or add an exception to *.googleapis.com"
             }
-            Self::Http => "Релей временно перегружен. Повторите через несколько минут",
+            Self::Http => "The relay is temporarily overloaded. Repeat in a few minutes.",
         }
     }
 }
@@ -220,7 +220,7 @@ pub(super) fn discover_agent(
         .collect();
 
     progress(Working(&format!(
-        "ищем адреса ({} серверов Google параллельно)",
+        "Search for addresses ({} of Google servers in parallel)",
         agent_hosts.len()
     )));
     let lookup_results = run_parallel_ordered(&agent_hosts, |host| {
@@ -267,11 +267,11 @@ pub(super) fn discover_agent(
 
     // The same relay often serves several names. Inspect its OS route once
     // before probing TLS separately with each host's SNI.
-    progress(Working("проверяем путь до найденных адресов"));
+    progress(Working("Check the path to the addresses found."));
     prepare_routes(&addresses.into_iter().collect::<Vec<_>>())?;
 
     progress(Working(&format!(
-        "проверяем связь ({} серверов Google параллельно)",
+        "Check communication ({} servers of Google in parallel)",
         host_candidates.len()
     )));
     let verified = run_parallel_ordered(&host_candidates, |(host, candidates)| {
@@ -294,11 +294,11 @@ pub(super) fn discover_agent(
     // host one more attempt with a fresh DNS answer before rejecting setup.
     if !failures.is_empty() {
         progress(Working(&format!(
-            "повторим проверку через {} с",
+            "Repeat the test with {}",
             RETRY_DELAY.as_secs()
         )));
         std::thread::sleep(RETRY_DELAY);
-        progress(Working("повторно ищем адреса для неудавшихся серверов"));
+        progress(Working("Re-search addresses for failed servers"));
         let fresh_by_host = run_parallel_ordered(&failures, |failure| {
             resolvers::candidate_addrs(&failure.host, if_index).unwrap_or_default()
         });
@@ -327,13 +327,13 @@ pub(super) fn discover_agent(
         if let Some(error) = route_error {
             for (failure, _) in &retry_inputs {
                 progress(Detail(&format!(
-                    "– {} · маршруты для повтора: {error}",
+                    "- {} · Repeat routes: {error}",
                     failure.host
                 )));
             }
             failures = retry_inputs.into_iter().map(|(f, _)| f).collect();
         } else {
-            progress(Working("повторно проверяем связь"));
+            progress(Working("rechecking the link"));
             let retry_outcomes = run_parallel_ordered(&retry_inputs, |(failure, candidates)| {
                 verify_host_outcome(&failure.host, candidates, policy)
             });
@@ -377,7 +377,7 @@ fn providers_silent_error(any_answered: bool, failures: &[HostFailure]) -> Resul
 }
 
 pub(crate) const DOH_UNREACHABLE: &str =
-    "Ни один DNS-провайдер обхода (DoH) не ответил из этой сети, поэтому адреса серверов Google получить не удалось";
+    "No DNS bypass provider (DoH) responded from this network, so Google’s server addresses could not be obtained.";
 
 const RETRY_DELAY: std::time::Duration = std::time::Duration::from_secs(3);
 
@@ -430,7 +430,7 @@ fn verify_host_outcome(
     let Some(&(_, fastest)) = ips.first() else {
         let stage = FailureStage::furthest(&errors);
         let detail = format!(
-            "– {host} · проверено {attempted}, подходящих адресов нет ({})",
+            "- {host} · checked by {attempted}, no suitable addresses ({})",
             stage.label()
         );
         return (
@@ -443,7 +443,7 @@ fn verify_host_outcome(
         );
     };
     let detail = format!(
-        "✓ {host} · прошли {}/{} · лучший {} мс",
+        "✓ {host} · passed {}/{} · best {} ms",
         ips.len(),
         attempted,
         fastest
@@ -488,8 +488,10 @@ pub(super) struct PinQuarantine {
 
 impl PinQuarantine {
     pub(super) fn quarantine_at(&mut self, host: &str, ip: Ipv4Addr, now: Instant) {
-        self.quarantined
-            .insert((super::route_health::host_name(host), ip), now + QUARANTINE_TTL);
+        self.quarantined.insert(
+            (super::route_health::host_name(host), ip),
+            now + QUARANTINE_TTL,
+        );
     }
 
     pub(super) fn is_quarantined_at(&self, host: &str, ip: Ipv4Addr, now: Instant) -> bool {
@@ -500,8 +502,9 @@ impl PinQuarantine {
 
     pub(super) fn prune_at(&mut self, now: Instant) {
         self.quarantined.retain(|_, &mut until| now < until);
-        self.cycles
-            .retain(|_, &mut (start, _)| now.saturating_duration_since(start) < ROTATION_CYCLE_WINDOW);
+        self.cycles.retain(|_, &mut (start, _)| {
+            now.saturating_duration_since(start) < ROTATION_CYCLE_WINDOW
+        });
     }
 
     /// True if `host` has not yet completed a full rotation cycle (`candidate_count`
@@ -510,7 +513,9 @@ impl PinQuarantine {
         let limit = candidate_count.max(1);
         let key = super::route_health::host_name(host);
         match self.cycles.get(&key) {
-            Some(&(start, count)) if now.saturating_duration_since(start) < ROTATION_CYCLE_WINDOW => {
+            Some(&(start, count))
+                if now.saturating_duration_since(start) < ROTATION_CYCLE_WINDOW =>
+            {
                 count < limit
             }
             _ => true,
@@ -663,7 +668,7 @@ pub(super) fn refresh_active_pins(still_current: impl FnOnce() -> bool) -> Resul
 
     let checks = run_parallel_ordered(&current, |(host, ip)| {
         let probe = if is_known_ru_relay_ip(IpAddr::V4(*ip)) {
-            Err("известный геоблокированный RU-релей".to_owned())
+            Err("geoblocked relay".to_owned())
         } else {
             super::health::probe_ip((*ip, 443).into(), host)
         };
@@ -710,7 +715,7 @@ pub(super) fn refresh_active_pins(still_current: impl FnOnce() -> bool) -> Resul
                 all_reachable = false;
                 quarantined_ips.push((host.clone(), *ip));
                 relay::log_event(&format!(
-                    "Ротация релея для {host} ({ip}) приостановлена: пройден полный круг кандидатов за 30 мин ({reason})"
+                    "Rotation of the relay for {host} ({ip}) is suspended: complete the full circle of candidates in 30 minutes ({reason})"
                 ));
                 next.push((host.clone(), *ip));
             }
@@ -718,7 +723,7 @@ pub(super) fn refresh_active_pins(still_current: impl FnOnce() -> bool) -> Resul
                 all_reachable = false;
                 quarantined_ips.push((host.clone(), *ip));
                 relay::log_event(&format!(
-                    "Релей для {host} ({ip}) не ответил ({reason}), здоровый резерв не найден"
+                    "Relay for {host} ({ip}) did not respond ({reason}), healthy reserve not found"
                 ));
                 next.push((host.clone(), *ip));
             }
@@ -775,7 +780,7 @@ pub(super) fn refresh_active_pins(still_current: impl FnOnce() -> bool) -> Resul
     });
     for (host, old_ip, new_ip, _, reason) in rotated_events {
         relay::log_event(&format!(
-            "Релей для {host} переключён: {old_ip} → {new_ip} ({reason})"
+            "Relay for {host} switched: {old_ip} → {new_ip} ({reason})"
         ));
     }
     Ok(all_reachable)
@@ -796,9 +801,7 @@ pub(super) fn rotate_active_pins() -> Result<relay::RelayRotationReport, String>
         leader_addresses_from(&ranked)
     };
     if current.is_empty() {
-        return Err(
-            "Нет активных адресов релея для переключения — сначала включите обход".into(),
-        );
+        return Err("No Active Relay Addresses to Switch – Enable Bypass First".into());
     }
     let if_index = match policy {
         routes::RoutePolicy::Physical => relay::load_if_index(),
@@ -889,7 +892,7 @@ pub(super) fn rotate_active_pins() -> Result<relay::RelayRotationReport, String>
             .map(|r| format!("{} ({} → {})", r.host, r.previous, r.current))
             .collect();
         relay::log_event(&format!(
-            "Ручная ротация релея выполнена: {}",
+            "Manual rotation of the relay performed: {}",
             summary.join(", ")
         ));
     }
@@ -1030,10 +1033,10 @@ pub(super) fn check_agent_routes(
     let mut error = route_failure_message(&missing, failures);
     if only_primary_absent {
         error.push_str(
-            ". Daily доступен, но найденные Antigravity App или CLI на этой системе не переключаются на него автоматически",
+            ". Daily is available, but the Antigravity App or CLI found on this system does not automatically switch to it",
         );
     }
-    error.push_str(". Прежние hosts и рейтинг сохранены");
+    error.push_str(". Previous hosts entries and route rankings retained");
     Err(error)
 }
 
@@ -1044,7 +1047,7 @@ fn route_failure_message(missing: &[&str], failures: &[HostFailure]) -> String {
         match failures.iter().find(|failure| failure.host == *host) {
             Some(failure) => {
                 reasons.push(format!(
-                    "{host} — {} (проверено адресов: {})",
+                    "{host} – {} (verified addresses: {})",
                     failure.stage.label(),
                     failure.attempted
                 ));
@@ -1052,10 +1055,10 @@ fn route_failure_message(missing: &[&str], failures: &[HostFailure]) -> String {
                     advice.push(failure.stage.advice());
                 }
             }
-            None => reasons.push(format!("{host} — нет однозначного проверенного маршрута")),
+            None => reasons.push(format!("{host} – no proven route")),
         }
     }
-    let mut message = format!("Не удалось подобрать маршрут: {}", reasons.join("; "));
+    let mut message = format!("Could not find a route: {}", reasons.join("; "));
     for line in advice {
         message.push_str(". ");
         message.push_str(line);
@@ -1079,7 +1082,7 @@ pub fn format_notes(ranked: &[RankedHost]) -> Vec<String> {
             let list = h
                 .ips
                 .iter()
-                .map(|(ip, ms)| format!("{ip} {ms}мс"))
+                .map(|(ip, ms)| format!("{ip}  {ms}ms"))
                 .collect::<Vec<_>>()
                 .join(", ");
             format!("{} → {}", h.host, list)
@@ -1380,7 +1383,7 @@ mod tests {
         ranked.retain(|row| row.host != PRIMARY_CLOUD_CODE);
         let error = check_agent_routes(&ranked, &[], false).unwrap_err();
         assert!(error.contains(PRIMARY_CLOUD_CODE), "{error}");
-        assert!(error.contains("Daily доступен"), "{error}");
+        assert!(error.contains("Daily is available"), "{error}");
         let skip_primary = check_agent_routes(&ranked, &[], true).unwrap();
         assert!(skip_primary);
         let mut applied = false;
@@ -1440,15 +1443,15 @@ mod tests {
         use FailureStage::*;
         for (error, stage) in [
             ("TCP: connection timed out", Tcp),
-            ("TCP/TLS/HTTP: общий срок проверки истёк", Tcp),
-            ("TLS: общий срок проверки истёк", Tls),
+            ("TCP/TLS/HTTP: Total Verification Deadline Expired", Tcp),
+            ("TLS: Total Verification Deadline Expired", Tls),
             (
                 "TLS/certificate: connection reset by peer (os error 10054)",
                 Tls,
             ),
             ("TLS/certificate: certificate verify failed", Certificate),
             (
-                "TLS/certificate: Цепочка сертификатов выпущена центром, не имеющим доверия",
+                "TLS/certificate: Certificate Chain Issued by a Trustless Center",
                 Certificate,
             ),
             ("HTTP 502", Http),
@@ -1459,7 +1462,7 @@ mod tests {
         assert_eq!(FailureStage::furthest(&[]), NoAddresses);
         let mixed = [
             "TCP: timed out".to_string(),
-            "TLS: общий срок проверки истёк".into(),
+            "TLS: Total Verification Deadline Expired".into(),
         ];
         assert_eq!(FailureStage::furthest(&mixed), Tls);
     }
@@ -1483,17 +1486,19 @@ mod tests {
         ];
         let error = check_agent_routes(&ranked, &failures, true).unwrap_err();
         assert!(error.contains(&format!(
-            "{PRIMARY_CLOUD_CODE} — обрыв TLS (проверено адресов: 7)"
+            "{PRIMARY_CLOUD_CODE} – TLS connection dropped (verified addresses: 7)"
         )));
-        assert!(error.contains(&format!("{daily} — обрыв TLS (проверено адресов: 5)")));
+        assert!(error.contains(&format!(
+            "{daily} – TLS connection dropped (verified addresses: 5)"
+        )));
         assert_eq!(
             error.matches(FailureStage::Tls.advice()).count(),
             1,
             "{error}"
         );
-        assert!(!error.contains("Daily доступен"), "{error}");
+        assert!(!error.contains("Daily is available"), "{error}");
         assert!(
-            error.ends_with("Прежние hosts и рейтинг сохранены"),
+            error.ends_with("Previous hosts entries and route rankings retained"),
             "{error}"
         );
     }

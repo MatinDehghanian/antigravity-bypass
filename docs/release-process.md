@@ -1,18 +1,17 @@
-# Выпуск релиза
+# Release process
 
-## Порядок
+## Release steps
 
-1. В `main` закрытого `antigravity-bypass-russia-dev` готовы версия в
-   `Cargo.toml`/`Cargo.lock` и заметки `docs/releases/vX.Y.Z.md`: этот файл
-   становится страницей релиза на GitHub.
-2. Проверки ниже выполнены локально: в dev GitHub Actions отключены.
-3. Публичный `main` обновляется до `main` из dev простым продвижением
-   (fast-forward), без отдельных коммитов в публичном репозитории.
-4. В публичном репозитории ставится тег `vX.Y.Z`. Workflow `Release Build`
-   собирает все платформы, проверяет файлы и создаёт черновик релиза.
-5. Черновик проверяют и публикуют вручную.
+1. In `main` closed `antigravity-bypass-russia-dev`, the `Cargo.toml`/`Cargo.lock` version and
+   `docs/releases/vX.Y.Z.md` notes are ready: this file becomes a release page on GitHub.
+2. Checks below are done locally: dev GitHub Actions is disabled.
+3. The public `main` is updated to `main` from dev by simple promotion (fast-forward), without separate
+   commits in the public repository.
+4. The public repository tags `vX.Y.Z`. Workflow `Release Build` collects all platforms, checks files and
+   creates a draft release.
+5. The draft is checked and published manually.
 
-## Проверки
+## Checks
 
 ```text
 rustfmt --edition 2021 --check src/main.rs build.rs
@@ -24,79 +23,66 @@ python tests/verify_macos_bundle.py
 python tests/verify_macos_source_bundle.py
 ```
 
-Проверки официальных CLI меняют только временные копии. Старые сценарии, которые
-настраивают ОС, не запускаются через общий `cargo test -- --ignored`.
-Для готового executable дополнительно выполняется `tests/verify_release.py`:
-версия, справка, status и сохранение локальной диагностики без включения обхода.
+The official CLI checks only change the temporary copies. Old scripts that configure the OS do not run
+through the common `cargo test -- --ignored`. For the finished executable, `tests/verify_release.py` is
+additionally executed: version, help, status and save local diagnostics without turning on the bypass.
 
-Workflow `Regression checks` запускает тесты на Windows, Apple Silicon и Intel,
-включая проверку самой программы (`tests/cli.rs`). Его можно запустить вручную для выбранной ветки без сборки
-релиза. DNS-тесты используют управляемое время, чтобы проверять порядок ответов
-и сроки ожидания независимо от загрузки runner. Проверка файлов на Mac повторяет
-кратковременный конфликт; постоянная занятость и ошибки проверки блокируют запись.
+Workflow `Regression checks` runs tests on Windows, Apple Silicon and Intel, including checking the
+program itself (`tests/cli.rs`). It can be run manually for a selected branch without a release assembly.
+DNS tests use managed time to check response order and latency regardless of the runner load. File check
+on a Mac repeats a short-term conflict; constant busyness and verification errors block the record.
 
-Успех проверок на Windows и `cargo check` для macOS не заменяет нативный прогон
-на Mac. Если GitHub отклонил задание до первого шага из-за лимита оплаты,
-оно не считается результатом тестов.
+The success of checks on Windows and `cargo check` for macOS does not replace native run on Mac. If GitHub
+rejected a task before the first step due to the payment limit, it is not considered the result of tests.
 
-### Совместимость с версиями Google
+### Compatibility with Google Versions
 
-`python tests/verify_upstream_artifacts.py` проверяет официальные Linux x64
-архивы App, IDE и CLI из групп `current` и `previous` в
-`tests/upstream-versions.json`. На Linux x64 также запускается `agy --version`.
-Проверка выполняется в CI для PR и при сборке релиза. Проверки профилей CLI
-и отката используют предыдущий набор и исторические фикстуры.
+`python tests/verify_upstream_artifacts.py` checks the official Linux x64 archives of App, IDE and CLI
+from the `current` and `previous` groups in `tests/upstream-versions.json`. On Linux x64, `agy --version`
+also runs. Verification is performed in CI for PR and release assembly. CLI profile checks and rollbacks
+use the previous set and historical fixtures.
 
-Workflow `Monitor Google Antigravity versions` ежедневно в 06:23 UTC сверяет
-текущую группу с официальными загрузками и манифестами. Его можно запустить
-вручную на GitHub или локально через `python tests/verify_upstream_versions.py`.
-При изменении сборки сначала проверьте новый архив, затем обновите его версию
-и контрольную сумму в `current`, сохранив предыдущую проверенную сборку в `previous`.
+Workflow `Monitor Google Antigravity versions` daily at 06:23 UTC checks the current group against
+official downloads and manifests. It can be run manually on GitHub or locally through `python tests/verify_upstream_versions.py`. When changing build, first check the new archive, then update its
+version and checksum in `current`, saving the previous verified build in `previous`.
 
-## Проверки без GitHub Actions
+## Checking without GitHub Actions
 
-В закрытом `antigravity-bypass-russia-dev` GitHub Actions отключены в настройках
-репозитория (минуты для закрытых репозиториев платные). Файлы workflow не
-изменены, поэтому в публичном репозитории CI работает как прежде. Перед
-публикацией проверки выполняются локально: Windows нативно, Linux в WSL 2
-по шагам из [проверки Linux](linux-compatibility.md#воспроизведение), macOS через
-`cargo check --target aarch64-apple-darwin` и при возможности нативно на Mac.
-Включить Actions в dev снова можно в Settings → Actions → General.
+In the private `antigravity-bypass-russia-dev` GitHub Actions are disabled in the repository settings
+(minutes for closed repositories are paid). Workflow files are not changed, so in the public repository CI
+works as before. Before publishing, checks are performed locally: Windows natively, Linux in WSL 2 in
+steps from [Linux validation](linux-compatibility.md#reproducing-the-checks), macOS through `cargo check --target aarch64-apple-darwin` and if possible natively on Mac. You can turn Actions in dev again in Settings
+Actions → General.
 
-## Тестовая сборка без публикации
+## Test build without publishing
 
-Workflow `Release Build`, запущенный вручную на тестовой ветке закрытого
-`antigravity-bypass-russia-dev`, собирает Windows x64, macOS ARM64 и macOS Intel.
-Пока Actions в dev отключены, для такой сборки их нужно временно включить.
-Сборки проходят нативные тесты и проверку версии. Задание `Package release
-candidate` собирает единый `.sh`, сверяет вложенные движки и контрольные суммы.
+Workflow `Release Build`, run manually on the test branch of the private `antigravity-bypass-russia-dev`,
+assembles Windows x64, macOS ARM64 and macOS Intel. While Actions in dev are disabled, they must be
+temporarily turned on for such assembly. Builds pass native tests and version verification. The `Package
+release candidate` task collects a single `.sh`, checks nested engines and checksums.
 
-Артефакт `release-candidate` содержит только:
+The `release-candidate` artifact contains only:
 
 - `antigravity-bypass-windows.exe`
-- `antigravity-bypass-macos.sh` с готовыми движками Intel и Apple Silicon
-- `antigravity-bypass-linux-x64`, `antigravity-bypass-linux-arm64` и
-  `antigravity-bypass-linux-x64.deb`
+- `antigravity-bypass-macos.sh` with Intel and Apple Silicon engines
+- `antigravity-bypass-linux-x64`, `antigravity-bypass-linux-arm64` and `antigravity-bypass-linux-x64.deb`
 - `install.sh`
 - `SHA256SUMS.txt`
 
-В GitHub Release публикуются все файлы, кроме `SHA256SUMS.txt`: он остаётся во
-внутреннем артефакте для проверки сборки. `unlock_and_restore.ps1` с 3.0.0 не
-публикуется: он только запускает `.exe`, лежащий рядом, и нужен для запуска из
-репозитория.
+GitHub Release publishes all files except `SHA256SUMS.txt`: it stays in the internal artifact to check the
+build. `unlock_and_restore.ps1` with 3.0.0 is not published: it only runs `.exe` lying nearby and is
+needed to run from the repository.
 
-Вручную запущенная сборка ветки пропускает `Create GitHub Release`. Создание
-черновика релиза предусмотрено только для тега `v*`; даже этот шаг выполняется
-лишь после отдельного решения о выпуске. Исходники, диагностика и служебные файлы
-в пользовательский артефакт не включаются.
+Manually running branch assembly skips `Create GitHub Release`. The creation of a draft release is
+provided only for the `v*` tag; even this step is performed only after a separate release decision.
+Sources, diagnostics and utility files are not included in the user artifact.
 
-## Практическая проверка перед выпуском
+## Practical pre-release check
 
-На Windows и Mac: включение, перезапуск Antigravity, реальный запрос модели,
-повторная настройка и полный откат. На Mac проверить Intel и Apple Silicon,
-вход CLI, закрытие приложения и права на изменение подписанного приложения.
-Смена сети должна обновлять собственные маршруты, сохраняя сторонние правила.
+On Windows and Mac: turn on, restart Antigravity, real model request, reconfigure and fully roll back. On
+Mac, check Intel and Apple Silicon, CLI input, closing the application and rights to change the signed
+application. Changing the network must update its own routes, keeping third-party rules.
 
-Issue #22 не считается закрытым по TLS-проверкам: нужен повторный запрос автора
-после обновления и свежая диагностика при ошибке. Доступность модели и подписки
-определяется Google; выпуск не обещает изменения тарифных ограничений.
+Issue #22 is not considered closed by TLS checks: you need a repeated request from the author after the
+update and a fresh diagnosis if you make an error. The availability of the model and subscription is
+determined by Google; the release does not promise to change the tariff restrictions.

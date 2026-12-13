@@ -29,7 +29,7 @@ pub fn close_application(paths: &[PathBuf]) -> Result<(), String> {
             }
             if std::time::Instant::now() >= deadline {
                 return Err(stop_error.unwrap_or_else(|| {
-                    "Приложение не завершило работу. Закройте его вручную и повторите.".into()
+                    "The app hasn't finished. Close it manually and repeat.".into()
                 }));
             }
             std::thread::sleep(std::time::Duration::from_millis(200));
@@ -80,7 +80,7 @@ fn wait_for_holders_to_exit(
         }
         if started.elapsed() >= budget {
             return Err(format!(
-                "Файлы Antigravity всё ещё используются: {}. Завершите эти процессы и повторите операцию.",
+                "The Antigravity files are still in use: {}. Complete these processes and repeat the operation.",
                 remaining.join(", ")
             ));
         }
@@ -124,7 +124,7 @@ fn stop_owned_processes(paths: &[PathBuf]) -> Result<(), String> {
         .filter(|p| owned_application(&p.executable, paths))
         .collect();
     if targets.iter().any(|p| protected.contains(&p.pid)) {
-        return Err("Патчер запущен из Antigravity. Откройте патчер в отдельном терминале Windows, чтобы закрыть IDE без потери этого окна.".into());
+        return Err("The patcher is launched from Antigravity.Open the patcher in a separate Windows terminal to close the IDE without losing that window.".into());
     }
     let mut errors = Vec::new();
     for process in targets {
@@ -248,7 +248,7 @@ fn query(paths: &[PathBuf]) -> Result<Vec<String>, String> {
             )
         };
         if code != 0 {
-            return Err(format!("Регистрация файлов в Restart Manager: {code}"));
+            return Err(format!("Registration of files in Restart Manager: {code}"));
         }
         let mut needed = 0;
         let mut count = 0;
@@ -275,13 +275,13 @@ fn query(paths: &[PathBuf]) -> Result<Vec<String>, String> {
                 ));
             }
             if code != ERROR_MORE_DATA || needed > 4096 {
-                return Err(format!("Проверка занятых файлов: {code}"));
+                return Err(format!("Checking the occupied files: {code}"));
             }
             let capacity = needed.saturating_add(16);
             entries.resize(capacity as usize, RM_PROCESS_INFO::default());
             count = capacity;
         }
-        Err("Список процессов меняется; повторите проверку".into())
+        Err("The list of processes changes; repeat the check".into())
     }
     #[cfg(unix)]
     {
@@ -295,7 +295,7 @@ fn query(paths: &[PathBuf]) -> Result<Vec<String>, String> {
                 .map(std::ffi::OsStr::new)
                 .chain(paths.iter().map(|p| p.as_os_str())),
         )
-        .map_err(|e| format!("Проверка открытых файлов (нужен lsof): {e}"))?;
+        .map_err(|e| format!("Open File Verification (Lsof required): {e}"))?;
         parse_lsof(
             output.status.code(),
             &String::from_utf8_lossy(&output.stdout),
@@ -326,7 +326,7 @@ fn parse_lsof(
     };
     if !matches!(code, Some(0 | 1)) || !safe_stderr {
         return Err(format!(
-            "Проверка открытых файлов: код {code:?}; {}",
+            "Open file check (code {code:?}): {}",
             stderr.trim()
         ));
     }
@@ -337,7 +337,7 @@ fn parse_lsof(
             pid = Some(
                 value
                     .parse::<u32>()
-                    .map_err(|_| "Некорректный PID в выводе lsof")?,
+                    .map_err(|_| "Incorrect PID in lsof output")?,
             );
         } else if let Some(name) = line.strip_prefix('c') {
             if let Some(pid) = pid.take() {
@@ -346,7 +346,7 @@ fn parse_lsof(
         }
     }
     if !stdout.trim().is_empty() && result.is_empty() {
-        return Err("Не удалось разобрать список открытых файлов".into());
+        return Err("I couldn’t find a list of open files.".into());
     }
     result.sort();
     result.dedup();
@@ -520,7 +520,7 @@ mod mac_lock_tests {
         .unwrap_err();
         assert!(error.contains("Antigravity Helper (PID 123)"), "{error}");
         assert!(error.contains("agy (PID 456)"), "{error}");
-        assert!(error.contains("повторите операцию"), "{error}");
+        assert!(error.contains("repeat the operation"), "{error}");
     }
 
     #[test]
@@ -900,7 +900,10 @@ class P { static void Main(string[] args) { File.WriteAllText(args[0], "ready");
         while !ready.exists() && std::time::Instant::now() < deadline {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
-        assert!(ready.exists(), "Windows file-holder fixture did not become ready");
+        assert!(
+            ready.exists(),
+            "Windows file-holder fixture did not become ready"
+        );
         child
     }
 

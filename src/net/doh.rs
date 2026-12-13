@@ -54,7 +54,7 @@ fn read_dword(subkey: &str, name: &str) -> Result<Option<u32>, String> {
         return Ok(None);
     }
     if opened != 0 {
-        return Err(format!("Чтение DoH registry: {opened}"));
+        return Err(format!("Read DoH registry: {opened}"));
     }
     let mut ty: u32 = 0;
     let mut val: u32 = 0;
@@ -76,7 +76,7 @@ fn read_dword(subkey: &str, name: &str) -> Result<Option<u32>, String> {
     } else if ret == 0 && ty == REG_DWORD {
         Ok(Some(val))
     } else {
-        Err(format!("Чтение {name}: код {ret}, тип {ty}"))
+        Err(format!("Read {name}: code {ret}, type {ty}"))
     }
 }
 
@@ -204,12 +204,12 @@ pub fn disable_system_doh() -> Result<(), String> {
             parse_backup(&fs::read_to_string(backup_path()).map_err(|e| e.to_string())?)?;
         }
         if !write_dword(DNSCACHE, "EnableAutoDoh", 0) || !write_dword(DNSCLIENT, "DoHPolicy", 1) {
-            return Err("DoH: не удалось записать политику; backup сохранён".into());
+            return Err("DoH: failed to write policy; backup saved".into());
         }
         if read_dword(DNSCACHE, "EnableAutoDoh")? != Some(0)
             || read_dword(DNSCLIENT, "DoHPolicy")? != Some(1)
         {
-            return Err("DoH: политика не подтвердилась после записи".into());
+            return Err("DoH: Politics not confirmed after recording".into());
         }
     }
     Ok(())
@@ -223,11 +223,11 @@ fn parse_backup(text: &str) -> Result<[Option<u32>; 2], String> {
         let value = text
             .lines()
             .find_map(|l| l.strip_prefix(&prefix))
-            .ok_or("Неполный DoH backup")?;
+            .ok_or("Incomplete DoH backup")?;
         values.push(if value == "absent" {
             None
         } else {
-            Some(value.parse::<u32>().map_err(|_| "Повреждён DoH backup")?)
+            Some(value.parse::<u32>().map_err(|_| "Damaged by DoH backup")?)
         });
     }
     Ok([values[0], values[1]])
@@ -254,7 +254,7 @@ pub fn restore_system_doh() -> Result<(), String> {
                 && !(legacy && key == "DoHPolicy" && current == Some(2))
             {
                 return Err(format!(
-                    "{key} изменён после настройки; backup сохранён, откат отменён"
+                    "{key} modified after setup; backup saved, rollback cancelled"
                 ));
             }
         }
@@ -266,12 +266,12 @@ pub fn restore_system_doh() -> Result<(), String> {
                 None => delete_value(path, key)?,
                 Some(n) => {
                     if !write_dword(path, key, n) {
-                        return Err(format!("Не восстановлен {key}; backup сохранён"));
+                        return Err(format!("Could not restore {key}. Backup preserved."));
                     }
                 }
             }
             if read_dword(path, key)? != value {
-                return Err(format!("Проверка восстановления {key} не пройдена"));
+                return Err(format!("{key} recovery check fails"));
             }
         }
         fs::remove_file(p).map_err(|e| e.to_string())?;

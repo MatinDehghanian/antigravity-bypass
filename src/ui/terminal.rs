@@ -93,14 +93,7 @@ impl Progress {
         if let Some((worker, _)) = &self.0 {
             let _ = worker.send(ProgressLine::Finish(ok));
         } else {
-            println!(
-                "  {}",
-                if ok {
-                    "✓ готово"
-                } else {
-                    "✗ не удалось"
-                }
-            );
+            println!("  {}", if ok { "✓ ready" } else { "✗ Failed" });
         }
     }
 }
@@ -131,8 +124,8 @@ mod tests {
             ["1/3 ", "2/3 ", "3/3 ", "3/3 "]
         );
         assert_eq!(Steps::unnumbered().prefix(), "");
-        assert_eq!(fit("Связь", 10), "Связь");
-        let short = fit("проверяем связь 3/4: сервер Gemini", 12);
+        assert_eq!(fit("Connection", 10), "Connection");
+        let short = fit("Check the connection 3/4: the Gemini server", 12);
         assert_eq!(short.chars().count(), 12);
         assert!(short.ends_with('…'));
     }
@@ -148,7 +141,7 @@ fn print_stage_result(stage: &RunningStage, ok: bool) {
     let seconds = stage.started.elapsed().as_secs();
     let tone = if ok { Tone::Ok } else { Tone::Error };
     let time = if seconds > 0 {
-        format!("  {}", paint(Tone::Muted, &format!("{seconds} с")))
+        format!("  {}", paint(Tone::Muted, &format!("{seconds} with")))
     } else {
         String::new()
     };
@@ -199,7 +192,7 @@ fn animate_progress(lines: mpsc::Receiver<ProgressLine>) {
         let line = match (&stage, &activity) {
             (Some(stage), activity) => {
                 let seconds = stage.started.elapsed().as_secs();
-                let time = format!("  {seconds} с");
+                let time = format!("  {seconds} with");
                 let time_width = time.chars().count();
                 let limit = line_limit();
                 let title = fit(&stage.running, limit - time_width);
@@ -215,7 +208,7 @@ fn animate_progress(lines: mpsc::Receiver<ProgressLine>) {
             (None, Some((text, since))) => Some(format!(
                 "{}  {}",
                 fit(text, line_limit() - 8),
-                paint(Tone::Muted, &format!("{} с", since.elapsed().as_secs()))
+                paint(Tone::Muted, &format!("{} with", since.elapsed().as_secs()))
             )),
             (None, None) => None,
         };
@@ -268,12 +261,12 @@ pub fn prompt(text: &str) -> String {
     match io::stdin().read_line(&mut buf) {
         Ok(0) => {
             // EOF (Ctrl+D) detected, exit cleanly
-            println!("\n  {}", style::status(Tone::Muted, "Завершение работы."));
+            println!("\n  {}", style::status(Tone::Muted, "Completion of work."));
             std::process::exit(0);
         }
         Ok(_) => buf.trim().to_string(),
         Err(error) => {
-            eprintln!("Не удалось прочитать ввод: {error}");
+            eprintln!("Failed to read the input: {error}");
             std::process::exit(1);
         }
     }
@@ -284,5 +277,5 @@ pub fn pause() {
         return;
     }
     println!();
-    prompt("Нажмите Enter для продолжения...");
+    prompt("Click Enter to continue...");
 }

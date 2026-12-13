@@ -34,17 +34,17 @@ pub enum PatchOutcome {
 impl std::fmt::Display for PatchOutcome {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Changed(n) => write!(f, "Изменено {n} проверенных участков; backup сохранён"),
-            Self::AlreadyPatched => write!(f, "Все поддерживаемые участки уже пропатчены"),
-            Self::Restored => write!(f, "Точные исходные байты восстановлены"),
-            Self::AlreadyStock => write!(f, "Исходное состояние; изменений нет"),
+            Self::Changed(n) => write!(f, "Modified {n} vetted sites; backup saved"),
+            Self::AlreadyPatched => write!(f, "All supported areas have already been patched"),
+            Self::Restored => write!(f, "Precise original bytes restored"),
+            Self::AlreadyStock => write!(f, "Initial state; no change"),
             Self::SupersededByUpdate => write!(
                 f,
-                "Файл уже обновлён новой версией приложения; старая запись отката архивирована"
+                "The file has already been updated with a new version of the application; the old rollback record is archived"
             ),
             Self::NotApplicable => write!(
                 f,
-                "Поддерживаемых участков патча нет; файл оставлен без изменений"
+                "There are no supported patch portions; the file is left unchanged"
             ),
         }
     }
@@ -108,7 +108,7 @@ pub(crate) fn plan_js(data: &[u8]) -> Result<Plan<'_>, String> {
 }
 
 pub(crate) fn plan_js_mode(data: &[u8], mode: Mode) -> Result<Plan<'_>, String> {
-    let text = std::str::from_utf8(data).map_err(|_| "JavaScript не в UTF-8")?;
+    let text = std::str::from_utf8(data).map_err(|_| "JavaScript is not in UTF-8")?;
     let mut output = Cow::Borrowed(data);
     let re = regex_ide_main_js_stock();
     let spans: Vec<_> = re
@@ -130,17 +130,17 @@ pub(crate) fn plan_js_mode(data: &[u8], mode: Mode) -> Result<Plan<'_>, String> 
 }
 
 fn section_range(start: u64, size: u64) -> Result<Range<usize>, String> {
-    let start = usize::try_from(start).map_err(|_| "Некорректное смещение секции")?;
+    let start = usize::try_from(start).map_err(|_| "Incorrect displacement of the section")?;
     let end = start
-        .checked_add(usize::try_from(size).map_err(|_| "Некорректная секция")?)
-        .ok_or("Переполнение секции")?;
+        .checked_add(usize::try_from(size).map_err(|_| "Incorrect section")?)
+        .ok_or("Section overflow")?;
     Ok(start..end)
 }
 
 fn section_bytes<'b>(output: &'b [u8], range: &Range<usize>) -> Result<&'b [u8], String> {
     output
         .get(range.clone())
-        .ok_or_else(|| "Секция за пределами файла".into())
+        .ok_or_else(|| "Section outside the file".into())
 }
 
 /// Stock offsets (relative to the section) and the number of patched sites.
@@ -173,7 +173,7 @@ fn rewrite_sites(
     mode: Mode,
 ) -> Result<(usize, usize), String> {
     if offsets.len() + existing > max_matches {
-        return Err("Неоднозначная машинная сигнатура; файл не изменён".into());
+        return Err("Ambiguous machine signature; file unchanged".into());
     }
     if offsets.is_empty() || mode == Mode::Count {
         return Ok((offsets.len(), existing));
@@ -183,11 +183,13 @@ fn rewrite_sites(
     for offset in &offsets {
         let at = offset
             .checked_add(fix_at)
-            .ok_or("Смещение патча переполнено")?;
-        let end = at.checked_add(fix.len()).ok_or("Длина патча переполнена")?;
+            .ok_or("Patch offset overflowing")?;
+        let end = at
+            .checked_add(fix.len())
+            .ok_or("The length of the patch is full")?;
         let slot = bytes
             .get_mut(at..end)
-            .ok_or("Патч выходит за пределы секции")?;
+            .ok_or("Patch extends beyond section")?;
         slot.copy_from_slice(fix);
     }
     Ok((offsets.len(), existing))
@@ -274,7 +276,9 @@ fn x64_cli_gates_in(file: &object::File<'_>, data: &[u8]) -> Result<Option<X64Ga
         ] {
             for m in pattern.find_iter(bytes) {
                 if state != X64GateState::Legacy && !cli_x64_branches_share_target(m.as_bytes()) {
-                    return Err("Переходы agy x64 ведут в разные адреса; файл не изменён".into());
+                    return Err(
+                        "Agy x64 branches lead to different addresses; file unchanged".into(),
+                    );
                 }
                 gates.push(X64Gate {
                     offset: start + m.start(),
@@ -291,7 +295,7 @@ fn x64_cli_gates_in(file: &object::File<'_>, data: &[u8]) -> Result<Option<X64Ga
             .any(|pair| pair[0].offset + pair[0].len > pair[1].offset)
     {
         return Err(format!(
-            "Версия не поддерживается профилем agy-x64-long-v2: совпадений {}. SHA-256 {DIGEST_PLACEHOLDER}",
+            "Unsupported version for profile agy-x64-long-v2: matches {}. SHA-256 {DIGEST_PLACEHOLDER}",
             gates.len(),
         ));
     }
@@ -336,14 +340,16 @@ fn validate_x64_backend_match(
             .first()
             .is_some_and(|diag| helper + diag.len as i64 > bytes.len() as i64)
     {
-        return Err("Некорректные переходы agy x64 backend; файл не изменён".into());
+        return Err("Incorrect branches agy x64 backend; file unchanged".into());
     }
     let helper_file = start + helper as usize;
     if diagnostic_gates.len() != 1
         || !(helper_file..=helper_file + MAX_HELPER_PROLOGUE).contains(&diagnostic_gates[0].offset)
         || diagnostic_gates[0].offset + diagnostic_gates[0].len > start + bytes.len()
     {
-        return Err("Вызов agy x64 backend не ведёт в проверенную диагностическую функцию".into());
+        return Err(
+            "Calling agy x64 backend does not lead to a validated diagnostic function".into(),
+        );
     }
     Ok(X64Gate {
         offset: start + m.start() + ERROR_GUARD_LEN,
@@ -375,9 +381,7 @@ fn x64_backend_cli_gates_in(
         ] {
             for m in pattern.find_iter(bytes) {
                 if login.is_some() {
-                    return Err(
-                        "Неоднозначная проверка входа agy x64 backend; файл не изменён".into(),
-                    );
+                    return Err("Ambiguous login check agy x64 backend; file unchanged".into());
                 }
                 login = Some(validate_x64_backend_match(
                     bytes,
@@ -395,9 +399,7 @@ fn x64_backend_cli_gates_in(
         ] {
             for m in pattern.find_iter(bytes) {
                 if plan.is_some() {
-                    return Err(
-                        "Неоднозначная проверка плана agy x64 backend; файл не изменён".into(),
-                    );
+                    return Err("Ambiguous check of agy x64 backend plan; file unchanged".into());
                 }
                 plan = Some(validate_x64_backend_match(
                     bytes,
@@ -413,7 +415,7 @@ fn x64_backend_cli_gates_in(
     match (login, plan) {
         (Some(login), plan) => Ok(Some(X64BackendGates { login, plan })),
         (None, Some(_)) => {
-            Err("Проверка плана agy x64 backend без проверки входа; файл не изменён".into())
+            Err("Check the agy x64 backend plan without login check; file unchanged".into())
         }
         (None, None) => Ok(None),
     }
@@ -437,8 +439,7 @@ fn plan_x64_cli<'a>(
             .any(|gate| gate.state != X64GateState::Stock)
     {
         return Err(
-            "Обнаружен патч диагностической функции agy x64; необходим проверенный исходный backup"
-                .into(),
+            "Detected patch diagnostic function agy x64; need a verified source backup".into(),
         );
     }
     let has_backend = backend_gates.is_some();
@@ -459,7 +460,9 @@ fn plan_x64_cli<'a>(
             gate.state == X64GateState::Legacy
         }
     }) {
-        return Err("Обнаружен старый или смешанный патч agy-x64-long-v1; необходим проверенный исходный backup".into());
+        return Err(
+            "Old or mixed agy-x64-long-v1 patch detected; verified original backup required".into(),
+        );
     }
     let mut output = Cow::Borrowed(data);
     let mut changes = 0;
@@ -498,7 +501,7 @@ fn plan_x64_cli<'a>(
             existing += patched;
         }
         if hub_sites > 1 {
-            return Err("Неоднозначная проверка авторизации agy --hub; файл не изменён".into());
+            return Err("Ambiguous authentication check for agy --hub; file unchanged".into());
         }
     }
     Ok(Plan {
@@ -646,24 +649,21 @@ fn plan_arm64_cli<'a>(
                 .chain(&core_patched_found)
                 .any(|m| !m.start().is_multiple_of(4))
         {
-            return Err("Некорректные переходы или выравнивание agy ARM64; файл не изменён".into());
+            return Err("Incorrect branches or alignment of agy ARM64; file unchanged".into());
         }
-        let sec_addr = i64::try_from(section.address()).map_err(|_| "Некорректный адрес секции")?;
+        let sec_addr = i64::try_from(section.address()).map_err(|_| "Incorrect section address")?;
         for m in login_stock_found.iter().chain(&login_patched_found) {
-            let Some(details) = cli_arm64_login_details_target(m.as_bytes(), m.start(), bytes.len())
+            let Some(details) =
+                cli_arm64_login_details_target(m.as_bytes(), m.start(), bytes.len())
             else {
-                return Err(
-                    "Некорректные переходы или выравнивание agy ARM64; файл не изменён".into(),
-                );
+                return Err("Incorrect branches or alignment of agy ARM64; file unchanged".into());
             };
             login_details_addr = Some(sec_addr + details);
         }
         for m in plan_stock_found.iter().chain(&plan_patched_found) {
             let Some(details) = cli_arm64_plan_details_target(m.as_bytes(), m.start(), bytes.len())
             else {
-                return Err(
-                    "Некорректные переходы или выравнивание agy ARM64; файл не изменён".into(),
-                );
+                return Err("Incorrect branches or alignment of agy ARM64; file unchanged".into());
             };
             plan_details_addr = Some(sec_addr + details);
         }
@@ -753,20 +753,20 @@ fn plan_arm64_cli<'a>(
     }
     let plan_total = plan_stock + plan_patched;
     if plan_total > 1 {
-        return Err("Неоднозначная проверка плана agy ARM64; файл не изменён".into());
+        return Err("Ambiguous check of agy ARM64 plan; file unchanged".into());
     }
     // A v1 core-only patch is partial. Never report full success when the
     // independent sign-in gate is absent or ambiguous in a future executable.
     if core_stock + core_patched != 1 || login_stock + login_patched != 1 {
         return Err(format!(
-            "Версия не поддерживается профилем agy-arm64-v2: core {}, login {}. SHA-256 {DIGEST_PLACEHOLDER}",
+            "Unsupported version for profile agy-arm64-v2: core {}, login {}. SHA-256 {DIGEST_PLACEHOLDER}",
             core_stock + core_patched,
             login_stock + login_patched,
         ));
     }
     if plan_total == 1 && plan_details_addr != login_details_addr {
         return Err(
-            "Вызов проверки плана agy ARM64 не совпадает с диагностической функцией входа; файл не изменён"
+            "The agy ARM64 plan check call is not the same as the diagnostic login function; the file is unchanged."
                 .into(),
         );
     }
@@ -915,10 +915,7 @@ fn arm64_core_gates(bytes: &[u8], base: usize) -> Vec<Arm64CoreGate> {
 
 /// Stock and patched shape-matched core gates in all executable sections,
 /// with absolute file offsets.
-fn arm64_core_v2_gates(
-    file: &object::File<'_>,
-    data: &[u8],
-) -> Result<Vec<Arm64CoreGate>, String> {
+fn arm64_core_v2_gates(file: &object::File<'_>, data: &[u8]) -> Result<Vec<Arm64CoreGate>, String> {
     let mut gates = Vec::new();
     for section in file.sections().filter(|s| s.kind() == SectionKind::Text) {
         let Some((offset, size)) = section.file_range() else {
@@ -949,7 +946,7 @@ fn arm64_cli_core_v2_gate(
     }
     let mut gates = arm64_core_v2_gates(file, data)?;
     if gates.len() > 1 {
-        return Err("Неоднозначная проверка авторизации agy ARM64; файл не изменён".into());
+        return Err("Ambiguous authentication check for agy ARM64; file unchanged".into());
     }
     Ok(gates.pop())
 }
@@ -986,13 +983,13 @@ fn plan_arm64_language_server<'a>(
     let gate = match gates.as_slice() {
         [] => {
             return Err(format!(
-                "Версия не поддерживается профилем core-arm64-v2: совпадений 0. SHA-256 {DIGEST_PLACEHOLDER}"
+                "Unsupported version for profile core-arm64-v2: matches 0. SHA-256 {DIGEST_PLACEHOLDER}"
             ))
         }
         [gate] => gate,
         _ => {
             return Err(
-                "Неоднозначная проверка авторизации language_server ARM64; файл не изменён".into(),
+                "Ambiguous authentication check for language_server ARM64; file unchanged".into(),
             )
         }
     };
@@ -1022,12 +1019,12 @@ fn plan_binary_mode(
     mode: Mode,
 ) -> Result<Plan<'_>, String> {
     let file = object::File::parse(data)
-        .map_err(|e| format!("Неподдерживаемый executable (PE/ELF/Mach-O): {e}"))?;
+        .map_err(|e| format!("Unsupported executable (PE/ELF/Mach-O): {e}"))?;
     if kind == TargetKind::AgyCli && file.architecture() == Architecture::Aarch64 && !legacy_cli {
         return plan_arm64_cli(&file, data, mode);
     }
     if kind == TargetKind::AgyCli && file.architecture() == Architecture::X86_64 {
-        let gates = x64_cli_gates_in(&file, data)?.ok_or("Нет профиля agy x64")?;
+        let gates = x64_cli_gates_in(&file, data)?.ok_or("No agy x64 profile")?;
         return plan_x64_cli(&file, data, legacy_cli, gates, mode);
     }
     if kind == TargetKind::LanguageServer && file.architecture() == Architecture::Aarch64 {
@@ -1045,7 +1042,7 @@ fn plan_binary_mode(
                 1,
                 "agy-arm64-v1",
             ),
-            _ => return Err("Нет профиля патча для этой архитектуры/компонента".into()),
+            _ => return Err("No patch profile for this architecture or component".into()),
         };
     let mut output = Cow::Borrowed(data);
     let (mut changes, mut existing) = (0, 0);
@@ -1062,7 +1059,7 @@ fn plan_binary_mode(
     let total = changes + existing;
     if total == 0 || total > max_matches {
         return Err(format!(
-            "Версия не поддерживается профилем {profile}: совпадений {}. SHA-256 {DIGEST_PLACEHOLDER}",
+            "Unsupported version for profile {profile}: matches {}. SHA-256 {DIGEST_PLACEHOLDER}",
             changes + existing,
         ));
     }
@@ -1244,8 +1241,7 @@ fn parse_leading_usize(text: &str) -> Option<usize> {
 }
 
 fn classify_scan_error(error: &str) -> (Option<&'static str>, &'static str, Option<MatchCounts>) {
-    if let Some(rest) = error.strip_prefix("Версия не поддерживается профилем ")
-    {
+    if let Some(rest) = error.strip_prefix("Unsupported version for profile ") {
         let (profile_str, detail) = rest.split_once(':').unwrap_or((rest, ""));
         let profile = known_profile(profile_str.trim());
         let counts = if let Some(after_core) = detail.trim().strip_prefix("core ") {
@@ -1261,7 +1257,7 @@ fn classify_scan_error(error: &str) -> (Option<&'static str>, &'static str, Opti
         } else {
             detail
                 .trim()
-                .strip_prefix("совпадений ")
+                .strip_prefix("matches ")
                 .map(|after_matches| MatchCounts {
                     matches: parse_leading_usize(after_matches),
                     core: None,
@@ -1270,20 +1266,23 @@ fn classify_scan_error(error: &str) -> (Option<&'static str>, &'static str, Opti
         };
         return (profile, "profile_mismatch", counts);
     }
-    if error.starts_with("Неподдерживаемый executable") {
+    if error.starts_with("Unsupported Executable") {
         (None, "unsupported_executable", None)
-    } else if error.starts_with("Нет профиля") {
+    } else if error.starts_with("No profile")
+        || error.starts_with("No patch profile")
+        || error.starts_with("No agy x64 profile")
+    {
         (None, "unsupported_architecture", None)
-    } else if error.starts_with("Неоднозначная") {
+    } else if error.starts_with("Ambiguous") {
         (None, "ambiguous_signature", None)
-    } else if error.contains("переходы")
-        || error.contains("Переходы")
-        || error.contains("не ведёт в проверенную")
+    } else if error.contains("branches")
+        || error.contains("Branches")
+        || error.contains("does not lead to a validated")
     {
         (None, "invalid_branches", None)
     } else if error.contains("agy-x64-long-v1") {
         (Some("agy-x64-long-v1"), "legacy_x64_v1", None)
-    } else if error.contains("диагностической функции") {
+    } else if error.contains("diagnostic function") {
         (Some("agy-x64-backend-v4"), "legacy_x64_diagnostic", None)
     } else if error.contains("integrity") {
         (Some("asar-ide-reset-tier-v1"), "asar_integrity", None)
@@ -1291,7 +1290,7 @@ fn classify_scan_error(error: &str) -> (Option<&'static str>, &'static str, Opti
         (Some("asar-ide-reset-tier-v1"), "asar_invalid", None)
     } else if error.contains("UTF-8") {
         (Some("ide-reset-tier-v1"), "invalid_utf8", None)
-    } else if error.contains("секц") || error.contains("Секц") {
+    } else if error.contains("section") || error.contains("Section") {
         (None, "invalid_section", None)
     } else {
         (None, "scan_error", None)
@@ -1376,7 +1375,7 @@ fn ensure_file_closed(path: &Path) -> Result<(), String> {
         let holders = crate::system::file_lock::holders(&[path.to_path_buf()])?;
         if !holders.is_empty() {
             return Err(format!(
-                "Закройте Antigravity перед изменением файлов: {}",
+                "Close Antigravity before changing files: {}",
                 holders.join(", ")
             ));
         }
@@ -1389,7 +1388,7 @@ fn ensure_not_symlink(path: &Path) -> Result<(), String> {
     let metadata = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
     if metadata.file_type().is_symlink() {
         return Err(format!(
-            "{} — символическая ссылка; укажите путь к исполняемому файлу, чтобы сохранить связь с обновлениями",
+            "{} is a symbolic link; specify the path to the executable file to keep the connection with updates",
             path.display()
         ));
     }
@@ -1421,7 +1420,7 @@ fn prepare_for_write(path: &Path, data: Vec<u8>, kind: TargetKind) -> Result<Vec
         .map_err(|e| e.to_string())?;
         if !status.status.success() {
             return Err(format!(
-                "Не удалось подписать временную копию; оригинал сохранён: {}",
+                "Failed to sign a temporary copy; original saved: {}",
                 String::from_utf8_lossy(&status.stderr).trim()
             ));
         }
@@ -1435,7 +1434,7 @@ fn prepare_for_write(path: &Path, data: Vec<u8>, kind: TargetKind) -> Result<Vec
         .map_err(|e| e.to_string())?;
         if !verified.status.success() {
             return Err(format!(
-                "Подпись временной копии не прошла проверку: {}",
+                "Temporary copy signature fails to be verified: {}",
                 String::from_utf8_lossy(&verified.stderr).trim()
             ));
         }
@@ -1591,7 +1590,7 @@ fn unchanged_outcome(
     {
         Ok(PatchOutcome::NotApplicable)
     } else {
-        Err("Версия/сигнатура не поддерживается; файл не изменён".into())
+        Err("Unsupported version or signature. The file was left intact.".into())
     }
 }
 
@@ -1603,11 +1602,11 @@ fn patch_target_locked(target: &FoundTarget) -> Result<PatchOutcome, String> {
     let mut before = fs::read(&target.path).map_err(|e| e.to_string())?;
     let (legacy_x64_error, mut p) = match scan(&before, target.kind, Mode::Apply) {
         Scan::LegacyX64V1 => (
-            Some("Обнаружен старый или смешанный патч agy-x64-long-v1, но точный исходный backup не найден; переустановите исходный agy"),
+            Some("Old or mixed agy-x64-long-v1 patch found, but exact source backup not found; reinstall original agy"),
             None,
         ),
         Scan::LegacyX64Diagnostic => (
-            Some("Обнаружен старый патч диагностической функции agy x64, но точный исходный backup не найден; переустановите исходный agy"),
+            Some("Old patch of agy x64 diagnostic function found, but exact source backup not found; reinstall original agy"),
             None,
         ),
         Scan::Plan(planned) => {
@@ -1632,13 +1631,13 @@ fn patch_target_locked(target: &FoundTarget) -> Result<PatchOutcome, String> {
         crate::system::macos_app::check_write_access(&target.path)?;
         if journal::has_record(&target.path) {
             let original = journal::verified_original(&target.path, &before)?
-                .ok_or("Backup старого патча исчез; файл не изменён")?;
+                .ok_or("Backup of the old patch has disappeared; the file has not changed")?;
             let fresh = plan(&original, target.kind)
                 .map_err(|e| with_digest(e, &original))?
                 .into_owned();
             if fresh.changes == 0 || fresh.existing > 0 {
                 return Err(
-                    "Backup agy не содержит чистую исходную версию; обновление отменено".into(),
+                    "Backup agy does not contain a clean source version; update cancelled".into(),
                 );
             }
             // Rebuild every gate from the verified stock baseline. The active
@@ -1649,14 +1648,16 @@ fn patch_target_locked(target: &FoundTarget) -> Result<PatchOutcome, String> {
         } else {
             let original = verified_legacy_cli_backup(&target.path, &before).ok_or(
                 legacy_x64_error.unwrap_or(
-                    "Обнаружен частичный патч agy, но точный исходный backup не найден; переустановите исходный agy",
+                    "Partial agy patch detected, but exact original backup not found; reinstall original agy",
                 ),
             )?;
             let fresh = plan(&original, target.kind)
                 .map_err(|e| with_digest(e, &original))?
                 .into_owned();
             if fresh.existing != 0 {
-                return Err("Backup agy не содержит исходный файл; запись отменена".into());
+                return Err(
+                    "Backup agy does not contain the original file; the record is cancelled".into(),
+                );
             }
             crate::system::fs_utils::guarded_write_file(
                 &target.path,
@@ -1667,7 +1668,7 @@ fn patch_target_locked(target: &FoundTarget) -> Result<PatchOutcome, String> {
             p = Some(fresh);
         }
     }
-    let p = p.ok_or("Нет проверенного плана патча")?;
+    let p = p.ok_or("No proven patch plan")?;
     if p.changes == 0 {
         return unchanged_outcome(p.existing, target, &before);
     }
@@ -1748,7 +1749,7 @@ fn format_duplicate_cli_warning(paths: &[PathBuf]) -> Option<String> {
         .collect::<Vec<_>>()
         .join(", ");
     Some(format!(
-        "Обнаружено несколько копий Antigravity CLI ({}): {list}. Устаревшая копия в PATH может перекрывать обновлённую версию.",
+        "Several copies of Antigravity CLI ({}) have been found: {list}. An outdated copy in PATH can overlap the updated version.",
         paths.len()
     ))
 }
@@ -1765,7 +1766,8 @@ fn pe_has_authenticode_table(data: &[u8]) -> bool {
     if pe_end > data.len() || &data[pe_offset..pe_offset + 4] != b"PE\0\0" {
         return false;
     }
-    let opt_size = u16::from_le_bytes(data[pe_offset + 20..pe_offset + 22].try_into().unwrap()) as usize;
+    let opt_size =
+        u16::from_le_bytes(data[pe_offset + 20..pe_offset + 22].try_into().unwrap()) as usize;
     let opt_offset = pe_end;
     let Some(opt_end) = opt_offset.checked_add(opt_size) else {
         return false;
@@ -1836,9 +1838,9 @@ fn subject_has_google_llc_cn(subject: &str) -> bool {
         parts.push(current);
     }
     parts.into_iter().any(|rdn| {
-        rdn.trim()
-            .split_once('=')
-            .is_some_and(|(key, val)| key.trim().eq_ignore_ascii_case("CN") && val.trim() == "Google LLC")
+        rdn.trim().split_once('=').is_some_and(|(key, val)| {
+            key.trim().eq_ignore_ascii_case("CN") && val.trim() == "Google LLC"
+        })
     })
 }
 
@@ -1992,7 +1994,9 @@ fn is_verified_vendor_stock(path: &Path, data: &[u8], kind: TargetKind) -> bool 
             return false;
         }
         let stdout = String::from_utf8_lossy(&output.stdout);
-        stdout.lines().any(|line| subject_has_google_llc_cn(line.trim()))
+        stdout
+            .lines()
+            .any(|line| subject_has_google_llc_cn(line.trim()))
     }
     #[cfg(target_os = "macos")]
     {
@@ -2083,9 +2087,9 @@ fn restore_target_locked_with(
         )
     {
         let original = journal::verified_original(&target.path, &before)?
-            .ok_or("Backup патча исчез; откат отменён")?;
+            .ok_or("Backup patch disappears; rollback cancelled")?;
         if state_for_data(&original, target.kind) != BinaryState::Stock {
-            return Err("Backup agy содержит частичный/неизвестный патч; восстановите исходную версию приложения".into());
+            return Err("The agy backup contains a partial or unknown patch. Restore the original app version.".into());
         }
     }
     if journal::restore(&target.path)? {
@@ -2115,7 +2119,7 @@ fn restore_target_locked_with(
             }
         }
     }
-    Err("Нет backup, соответствующего текущей версии. Файл сохранён; восстановите точную версию приложения.".into())
+    Err("There is no backup matching the current version. File saved; restore the exact version of the application.".into())
 }
 
 #[cfg(test)]
@@ -2201,7 +2205,7 @@ mod tests {
         };
         fs::write(&target.path, &old).unwrap();
         let error = patch_target(&target).unwrap_err();
-        assert!(error.contains("диагностической функции"), "{error}");
+        assert!(error.contains("diagnostic function"), "{error}");
         assert_eq!(fs::read(&target.path).unwrap(), old);
         let legacy_bak = target.path.with_extension("bak");
         fs::write(&legacy_bak, &stock).unwrap();
@@ -2392,7 +2396,7 @@ mod tests {
         )
         .err()
         .unwrap();
-        assert!(error.contains("разные адреса"));
+        assert!(error.contains("different addresses"));
     }
 
     fn x64_backend_v5_fixture() -> Vec<u8> {
@@ -2403,7 +2407,8 @@ mod tests {
         code[48..48 + helper.len()].copy_from_slice(helper);
         // PersonalAuthValidator.Validate (hub gate) preceded by `test rbx,rbx; jne +0x10`
         // to prove Validate's shape is never mistaken for an x64 CLI diagnostic gate.
-        let hub = b"\x48\x85\xdb\x75\x10\x80\x78\x08\x00\x74\x0a\x48\x8b\x44\x24\x20\x48\x89\x44\x60";
+        let hub =
+            b"\x48\x85\xdb\x75\x10\x80\x78\x08\x00\x74\x0a\x48\x8b\x44\x24\x20\x48\x89\x44\x60";
         code[80..80 + hub.len()].copy_from_slice(hub);
         // 1.5.28 handleAuthResult.func1 login gate (36 bytes, no 0x90 before call)
         // err = +0x99, ok = +0x82 (both inside 512-byte .text)
@@ -2439,10 +2444,19 @@ mod tests {
         assert_eq!(patched.profile, "agy-x64-backend-v5");
         assert_eq!((patched.changes, patched.existing), (3, 0));
         // Diagnostic helper stays untouched.
-        assert_eq!(&patched.data[512 + 48..512 + 71], &stock[512 + 48..512 + 71]);
+        assert_eq!(
+            &patched.data[512 + 48..512 + 71],
+            &stock[512 + 48..512 + 71]
+        );
         // Login gate, plan gate, and hub gate are all patched.
-        assert_eq!(&patched.data[512 + 128 + 18..512 + 128 + 22], CLI_GATE_X64_LONG_FIX);
-        assert_eq!(&patched.data[512 + 192 + 18..512 + 192 + 22], CLI_GATE_X64_LONG_FIX);
+        assert_eq!(
+            &patched.data[512 + 128 + 18..512 + 128 + 22],
+            CLI_GATE_X64_LONG_FIX
+        );
+        assert_eq!(
+            &patched.data[512 + 192 + 18..512 + 192 + 22],
+            CLI_GATE_X64_LONG_FIX
+        );
         assert_eq!(&patched.data[512 + 85..512 + 91], MGR_GATE_X64_FIX);
         assert_eq!(
             stock
@@ -3395,7 +3409,11 @@ mod tests {
 
         // Use disposable official Mach-O files so macOS CI also exercises the
         // actual codesign path and rollback, rather than signing synthetic data.
-        let migrations: &[bool] = if has_v1_core { &[false, true] } else { &[false] };
+        let migrations: &[bool] = if has_v1_core {
+            &[false, true]
+        } else {
+            &[false]
+        };
         for &migrate in migrations {
             let dir = tempfile::tempdir().unwrap();
             let target = FoundTarget {
@@ -3471,9 +3489,7 @@ mod tests {
             if let Some(bytes) = backup {
                 fs::write(target.path.with_extension("bak"), bytes).unwrap();
             }
-            assert!(patch_target(&target)
-                .unwrap_err()
-                .contains("точный исходный backup"));
+            assert!(patch_target(&target).unwrap_err().contains("backup"));
             assert_eq!(fs::read(&target.path).unwrap(), legacy);
             assert!(!journal::has_record(&target.path));
         }

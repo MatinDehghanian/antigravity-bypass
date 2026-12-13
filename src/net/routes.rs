@@ -25,7 +25,7 @@ fn state_path() -> PathBuf {
 #[cfg(windows)]
 fn load() -> Result<Vec<OwnedRoute>, String> {
     match fs::read(state_path()) {
-        Ok(b) => serde_json::from_slice(&b).map_err(|e| format!("Журнал маршрутов: {e}")),
+        Ok(b) => serde_json::from_slice(&b).map_err(|e| format!("Route log: {e}")),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(e) => Err(e.to_string()),
     }
@@ -53,10 +53,10 @@ fn powershell(script: &str) -> Result<String, String> {
             stdout.trim()
         };
         return Err(format!(
-            "Маршруты (код {}): {}",
+            "Routes (code {}): {}",
             out.status,
             if detail.is_empty() {
-                "PowerShell завершился без сообщения об ошибке"
+                "PowerShell ended without an error report"
             } else {
                 detail
             }
@@ -105,7 +105,7 @@ pub(super) fn with_probe_routes<T>(
             return match rollback {
                 Ok(()) => Err(error),
                 Err(rollback_error) => Err(format!(
-                    "{error}. Не удалось восстановить маршруты: {rollback_error}"
+                    "{error}. Failed to restore routes: {rollback_error}"
                 )),
             };
         }
@@ -198,8 +198,8 @@ fn undo_probe_routes(
 #[cfg(windows)]
 fn prepare_probe_routes(extra: &[Ipv4Addr], changes: &mut Vec<RouteChange>) -> Result<(), String> {
     let (interface, gateway) =
-        super::egress::detect_physical().ok_or("Не найден физический адаптер")?;
-    let gateway: Ipv4Addr = gateway.parse().map_err(|_| "Некорректный шлюз")?;
+        super::egress::detect_physical().ok_or("No physical adapter found.")?;
+    let gateway: Ipv4Addr = gateway.parse().map_err(|_| "Flawed gateway")?;
     sync_physical_hosts_on(interface, gateway, extra, changes)
 }
 
@@ -223,7 +223,7 @@ fn sync_physical_hosts_on(
     changes: &mut Vec<RouteChange>,
 ) -> Result<(), String> {
     if interface == 0 || gateway.is_unspecified() {
-        return Err("Не найден физический выход в интернет".into());
+        return Err("There is no physical access to the internet.".into());
     }
     let mut owned = load()?;
     let mut ips: Vec<Ipv4Addr> = super::resolvers::all_provider_v4()
@@ -249,7 +249,7 @@ fn sync_physical_hosts_on(
                 // through its tunnel. Preserve that route and let the DNS
                 // and TLS probes decide whether this candidate is usable.
                 super::relay::log_event(&format!(
-                    "Существующий маршрут {ip}/32 сохранён; проверяем доступность по текущему пути"
+                    "Existing {ip}/32 route saved; check availability on current path"
                 ));
                 continue;
             }
@@ -269,7 +269,7 @@ fn sync_physical_hosts_on(
                 }
             }
             "missing" => {}
-            _ => return Err("Не удалось проверить существующий маршрут".into()),
+            _ => return Err("It was not possible to check the existing route.".into()),
         }
         if !owned.contains(&route) {
             owned.push(route.clone());
@@ -513,10 +513,10 @@ function Remove-NetRoute {{ [CmdletBinding(SupportsShouldProcess)]param([Paramet
             remove_route_script(&route()),
         ] {
             let script = format!(
-                "function Get-NetRoute {{ throw 'Не удалось прочитать маршруты' }}; function Remove-NetRoute {{ throw 'unexpected route deletion' }}; function New-NetRoute {{ throw 'unexpected route creation' }}; {check}"
+                "function Get-NetRoute {{ throw 'Unable to read routes' }}; function Remove-NetRoute {{ throw 'unexpected route deletion' }}; function New-NetRoute {{ throw 'unexpected route creation' }}; {check}"
             );
             let error = powershell(&script).unwrap_err();
-            assert!(error.contains("Не удалось прочитать маршруты"), "{error}");
+            assert!(error.contains("Unable to read routes"), "{error}");
         }
     }
 }

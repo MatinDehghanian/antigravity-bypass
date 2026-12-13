@@ -52,7 +52,7 @@ pub fn write_entries(entries: &[(String, Ipv4Addr)]) -> Result<(), String> {
 
 fn log_repair(backup: &Path) {
     super::relay::log_event(&format!(
-        "Блок hosts был повреждён и восстановлен; прежний файл сохранён в {}",
+        "The hosts block has been corrupted and restored; the previous file is saved to {}.",
         backup.display()
     ));
 }
@@ -93,7 +93,7 @@ fn write_unique_backup(path: &Path, original: &[u8]) -> Result<PathBuf, std::io:
     }
     Err(std::io::Error::new(
         std::io::ErrorKind::AlreadyExists,
-        "не удалось подобрать уникальное имя резервной копии hosts",
+        "I couldn’t find a unique backup name for hosts.",
     ))
 }
 
@@ -104,7 +104,7 @@ fn write_entries_at(p: &Path, entries: &[(String, Ipv4Addr)]) -> Result<Option<P
     let original = match fs::read(p) {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
-        Err(e) => return Err(format!("Чтение hosts: {e}")),
+        Err(e) => return Err(format!("Read hosts: {e}")),
     };
 
     let (stripped, repaired_backup) = strip_or_repair(p, &original)?;
@@ -142,7 +142,7 @@ fn remove_entries_at(p: &Path) -> Result<Option<PathBuf>, String> {
     let original = match fs::read(p) {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(format!("Чтение hosts: {e}")),
+        Err(e) => return Err(format!("Read hosts: {e}")),
     };
     let (stripped, repaired_backup) = strip_or_repair(p, &original)?;
     if stripped != original {
@@ -172,8 +172,8 @@ fn strip_or_repair_with(
         Err(error) => error,
     };
     let repaired = repair_block(original);
-    let backup = save_backup(path, original)
-        .map_err(|e| format!("{error}; резервную копию hosts сохранить не удалось: {e}"))?;
+    let backup =
+        save_backup(path, original).map_err(|e| format!("{error}; hosts backup failed: {e}"))?;
     Ok((repaired, Some(backup)))
 }
 
@@ -219,7 +219,7 @@ pub fn owned_entries() -> Result<Vec<(String, Ipv4Addr)>, String> {
     match fs::read(hosts_path()) {
         Ok(bytes) => parse_owned_entries(&bytes),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(vec![]),
-        Err(e) => Err(format!("Чтение hosts: {e}")),
+        Err(e) => Err(format!("Read hosts: {e}")),
     }
 }
 
@@ -237,7 +237,7 @@ fn conflicting_entries_at(path: &Path, required: &[&str]) -> Result<Vec<String>,
     let bytes = match fs::read(path) {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(e) => return Err(format!("Чтение hosts: {e}")),
+        Err(e) => return Err(format!("Read hosts: {e}")),
     };
     let mut found = Vec::new();
     for line in bytes.split(|byte| *byte == b'\n') {
@@ -304,7 +304,7 @@ fn parse_owned_entries(text: &[u8]) -> Result<Vec<(String, Ipv4Addr)>, String> {
                         .iter()
                         .any(|(name, previous)| name == &host && previous != &ip)
                     {
-                        return Err(format!("Неоднозначные адреса {host} в блоке hosts"));
+                        return Err(format!("Ambiguous {host} addresses in the hosts block"));
                     }
                     if !entries.contains(&(host.clone(), ip)) {
                         entries.push((host, ip));
@@ -325,14 +325,14 @@ fn strip_block(text: &[u8]) -> Result<Vec<u8>, String> {
             marker if marker == START_MARK.as_bytes() && !in_block => in_block = true,
             marker if marker == END_MARK.as_bytes() && in_block => in_block = false,
             marker if marker == START_MARK.as_bytes() || marker == END_MARK.as_bytes() => {
-                return Err("Повреждены границы блока hosts; файл сохранён".into())
+                return Err("Hosts block boundaries damaged; file saved".into())
             }
             _ if !in_block => result.extend_from_slice(line),
             _ => {}
         }
     }
     if in_block {
-        return Err("Нет конца блока hosts; файл сохранён".into());
+        return Err("There is no end to the hosts block; the file is saved".into());
     }
     Ok(result)
 }
@@ -501,7 +501,7 @@ mod tests {
             ))
         })
         .unwrap_err();
-        assert!(error.contains("резервную копию"), "{error}");
+        assert!(error.contains("backup"), "{error}");
         assert_eq!(fs::read_to_string(&path).unwrap(), bytes);
     }
 
@@ -673,7 +673,7 @@ fn safe_write_hosts(path: &Path, _expected: &[u8], data: &[u8]) -> Result<(), St
         Err(e) => return Err(e.to_string()),
     };
     if current != _expected {
-        return Err("hosts изменён другой программой; повторите операцию".into());
+        return Err("hosts modified by another program; repeat the operation".into());
     }
     #[cfg(windows)]
     let readonly = ReadOnlyGuard::acquire(path);
@@ -682,13 +682,13 @@ fn safe_write_hosts(path: &Path, _expected: &[u8], data: &[u8]) -> Result<(), St
     if let Err(atomic_error) = result {
         return write_hosts_in_place(path, _expected, data).map_err(|e| {
             let note = if readonly.was_readonly && !readonly.cleared {
-                " (обнаружен атрибут «только чтение», снять не удалось)"
+                " (Read-only attribute found, failed to remove)"
             } else if readonly.was_readonly {
-                " (на файле был атрибут «только чтение»)"
+                " (The file had the ”read-only” attribute)"
             } else {
                 ""
             };
-            format!("{atomic_error}. Обновление hosts на месте: {e}{note}")
+            format!("{atomic_error}. hosts update in place: {e}{note}")
         });
     }
     result
@@ -713,7 +713,7 @@ fn write_hosts_in_place(path: &Path, expected: &[u8], data: &[u8]) -> Result<(),
     let mut original = Vec::new();
     file.read_to_end(&mut original).map_err(|e| e.to_string())?;
     if original != expected {
-        return Err("hosts изменён другой программой; повторите операцию".into());
+        return Err("hosts modified by another program; repeat the operation".into());
     }
     let mut backup = tempfile::Builder::new()
         .prefix("hosts.antigravity-recovery-")
@@ -733,9 +733,9 @@ fn write_hosts_in_place(path: &Path, expected: &[u8], data: &[u8]) -> Result<(),
     if let Err(error) = replace(data) {
         let restored = replace(&original);
         return Err(format!(
-            "{error}; восстановление исходного файла: {}; резервная копия: {}",
+            "{error}; restore the original file: {}; backup: {}",
             match restored {
-                Ok(()) => "выполнено".to_string(),
+                Ok(()) => "accomplished".to_string(),
                 Err(e) => e.to_string(),
             },
             backup_path.display()

@@ -48,7 +48,7 @@ pub fn snapshot() -> Result<Vec<RunningProcess>, String> {
     let raw = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
     if raw == INVALID_HANDLE_VALUE {
         return Err(format!(
-            "Список процессов: {}",
+            "List of processes: {}",
             std::io::Error::last_os_error()
         ));
     }
@@ -159,7 +159,7 @@ mod shutdown_tests {
 pub fn terminate_verified(process: &RunningProcess) -> Result<(), String> {
     use windows_sys::Win32::{Foundation::ERROR_INVALID_PARAMETER, System::Threading::*};
     if process.pid == std::process::id() {
-        return Err("Нельзя завершить процесс патчера".into());
+        return Err("You can't finish the patcher process.".into());
     }
     let raw = unsafe {
         OpenProcess(
@@ -173,7 +173,7 @@ pub fn terminate_verified(process: &RunningProcess) -> Result<(), String> {
         if error.raw_os_error() == Some(ERROR_INVALID_PARAMETER as i32) {
             return Ok(());
         }
-        return Err(format!("Доступ к PID {}: {error}", process.pid));
+        return Err(format!("Access to PID {}: {error}", process.pid));
     }
     let handle = Handle(raw);
     // Validate through the very handle being terminated, not a name/task tree.
@@ -182,7 +182,7 @@ pub fn terminate_verified(process: &RunningProcess) -> Result<(), String> {
     }
     if image_path(handle.0).as_ref() != Some(&process.executable) {
         return Err(format!(
-            "Процесс PID {} изменился; повторите операцию",
+            "{} PID process changed; repeat operation",
             process.pid
         ));
     }
@@ -202,7 +202,7 @@ fn terminate_handle(
         if unsafe { WaitForSingleObject(handle, 1000) } == 0 {
             return Ok(());
         }
-        return Err(format!("Завершение PID {}: {}", pid, error));
+        return Err(format!("Completion of PID {}: {}", pid, error));
     }
     unsafe {
         WaitForSingleObject(handle, 1000);
@@ -242,7 +242,7 @@ fn process_entries() -> Result<Vec<ProcessEntry>, String> {
     let raw = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
     if raw == INVALID_HANDLE_VALUE {
         return Err(format!(
-            "Список процессов: {}",
+            "List of processes: {}",
             std::io::Error::last_os_error()
         ));
     }
@@ -551,9 +551,9 @@ impl UdpPortOwner {
         let mut details = Vec::new();
         if self.is_foreign_ag_dns {
             if let Some(path) = &self.executable_path {
-                details.push(format!("сторонний обход: {}", path.display()));
+                details.push(format!("third-party bypass: {}", path.display()));
             } else {
-                details.push("сторонний экземпляр ag_dns".into());
+                details.push("third-party ag_dns".into());
             }
         } else if !self.windows_services.is_empty() {
             let formatted: Vec<_> = self
@@ -561,25 +561,25 @@ impl UdpPortOwner {
                 .iter()
                 .map(|s| {
                     if s.eq_ignore_ascii_case("SharedAccess") {
-                        "SharedAccess / ICS (Общий доступ к подключению к Интернету)".to_string()
+                        "SharedAccess / ICS (Shared Access to Internet Connection)".to_string()
                     } else {
                         s.clone()
                     }
                 })
                 .collect();
-            details.push(format!("служба Windows: {}", formatted.join(", ")));
+            details.push(format!("Windows service: {}", formatted.join(", ")));
         } else if let Some(path) = &self.executable_path {
             if !path.as_os_str().is_empty() {
                 details.push(path.display().to_string());
             }
         }
         if self.bind_addr != std::net::Ipv4Addr::UNSPECIFIED {
-            details.push(format!("адрес {}", self.bind_addr));
+            details.push(format!("{}", self.bind_addr));
         } else {
-            details.push("адрес 0.0.0.0".into());
+            details.push("address 0.0.0.0".into());
         }
         let name = if self.name.is_empty() {
-            "неизвестная программа"
+            "unknown"
         } else {
             &self.name
         };
@@ -1173,7 +1173,7 @@ fn windows_udp_owners_detailed(address: std::net::Ipv4Addr, port: u16) -> Vec<Ud
             .as_ref()
             .and_then(|p| p.file_name())
             .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "неизвестная программа".into());
+            .unwrap_or_else(|| "unknown".into());
         let is_our_service = executable_path
             .as_deref()
             .is_some_and(|p| same_image_path(p, &our_exe));

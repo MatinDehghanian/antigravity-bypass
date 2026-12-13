@@ -112,7 +112,7 @@ pub(crate) fn is_self_binary(path: &Path) -> bool {
 
 pub fn reject_self_binary(path: &Path) -> Result<(), String> {
     if is_self_binary(path) {
-        return Err("Указан исполняемый файл самой утилиты. В пункте [4] укажите папку Antigravity App или IDE либо файл Antigravity CLI (agy.exe).".into());
+        return Err("This is the tool’s own executable. In option [4], select an Antigravity App or IDE folder or the Antigravity CLI executable (agy.exe).".into());
     }
     Ok(())
 }
@@ -135,7 +135,7 @@ fn is_gemini_desktop(path: &Path) -> bool {
 
 fn reject_gemini(path: &Path) -> Result<(), String> {
     if is_gemini_desktop(path) {
-        return Err("Указан путь к Gemini Desktop. В пункте [4] укажите папку Antigravity App или IDE либо файл Antigravity CLI (agy.exe).".into());
+        return Err("Gemini Desktop is unsupported. In option [4], select an Antigravity App or IDE folder or the Antigravity CLI executable (agy.exe).".into());
     }
     Ok(())
 }
@@ -144,17 +144,17 @@ fn validate(path: &Path) -> Result<(PathBuf, Vec<FoundTarget>), String> {
     reject_self_binary(path)?;
     reject_gemini(path)?;
     if fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_symlink()) {
-        return Err("Укажите фактический путь к установке Antigravity.".into());
+        return Err("Specify the actual path to installing Antigravity.".into());
     }
     recover_targets_in_path(path)?;
     let root = fs::canonicalize(path)
-        .map_err(|error| format!("Не удалось открыть {}: {error}", mask_path(path)))?;
+        .map_err(|error| format!("Failed to open {}: {error}", mask_path(path)))?;
     reject_self_binary(&root)?;
     reject_gemini(&root)?;
     let found = find_targets_in_path(&root);
     if found.is_empty() {
         return Err(format!(
-            "Файлы Antigravity не найдены в {}. Проверьте путь к установке.",
+            "Antigravity files are not found in {}. Check the path to installation.",
             mask_path(path)
         ));
     }
@@ -170,7 +170,7 @@ fn validate(path: &Path) -> Result<(PathBuf, Vec<FoundTarget>), String> {
         .collect();
     if targets.is_empty() {
         return Err(format!(
-            "В {} нет кода Antigravity: похоже, это другое приложение или неподдерживаемая версия. Укажите папку Antigravity App или IDE либо файл Antigravity CLI (agy.exe).",
+            "There is no Antigravity code in {}. This may be a different application or an unsupported version. Specify the Antigravity App or IDE folder or the Antigravity CLI file (agy.exe).",
             mask_path(path)
         ));
     }
@@ -223,7 +223,7 @@ mod tests {
         let settings = temp.path().join("manual-installations.json");
         assert!(read_paths(&settings).unwrap().is_empty());
         let mut installations = Vec::new();
-        for folder in ["Антигравити App", "Antigravity IDE"] {
+        for folder in ["Antigravity App", "Antigravity IDE"] {
             let install = temp.path().join(folder);
             let out = install.join("resources/app/out");
             fs::create_dir_all(&out).unwrap();
@@ -257,7 +257,7 @@ mod tests {
         assert!(!find_targets_in_path(&install).is_empty());
         assert!(validate(&install)
             .unwrap_err()
-            .contains("нет кода Antigravity"));
+            .contains("no Antigravity code"));
 
         // The Antigravity app: its own archive has no IDE code, its language
         // server identifies it.
@@ -315,9 +315,7 @@ mod tests {
         let self_named = temp.path().join("antigravity-bypass-windows.exe");
         fs::write(&self_named, b"MZ00").unwrap();
         assert!(reject_self_binary(&self_named).is_err());
-        assert!(validate(&self_named)
-            .unwrap_err()
-            .contains("исполняемый файл самой утилиты"));
+        assert!(validate(&self_named).unwrap_err().contains("executable"));
 
         for name in [
             "antigravity-bypass-linux-x64",

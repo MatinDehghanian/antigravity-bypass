@@ -36,8 +36,8 @@ rows = [line for line in plain.splitlines() if line.strip()]
 # The frame follows the console width; every line must still end at the same
 # column so the right border stays straight.
 assert len(rows) == 10 and len({len(line) for line in rows}) == 1, plain
-assert rows[0].lstrip().startswith("╭─ Текущий статус") and rows[-1].lstrip().startswith("╰"), plain
-assert all(label in plain for label in ["Обход", "Фоновая служба", "Antigravity IDE", "Antigravity CLI", "Модель (журнал)"]), plain
+assert rows[0].lstrip().startswith("╭─ Current status") and rows[-1].lstrip().startswith("╰"), plain
+assert all(label in plain for label in ["Bypass", "Background service", "Antigravity IDE", "Antigravity CLI", "Model (log)"]), plain
 print(f"PASS: release {version}, help, argument errors, status and frame alignment")
 
 # Saving evidence must work even on a runner with no installation, service or working Internet.
@@ -50,7 +50,7 @@ with tempfile.TemporaryDirectory(prefix="ag diagnostics ") as temporary:
     reports = list(destination.glob("antigravity-diagnostics-*.json"))
     assert len(reports) == 1, reports
     output_lines = result.stdout.splitlines()
-    saved_line = next(i for i, line in enumerate(output_lines) if line.strip() == "Диагностика сохранена:")
+    saved_line = next(i for i, line in enumerate(output_lines) if line.strip() == "Diagnostics saved:")
     displayed_path = output_lines[saved_line + 1].strip()
     assert not displayed_path.startswith("\\\\?\\"), displayed_path
     assert Path(displayed_path).samefile(reports[0]), displayed_path

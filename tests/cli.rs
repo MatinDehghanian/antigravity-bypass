@@ -46,12 +46,12 @@ fn version_matches_the_package() {
 #[test]
 fn unknown_commands_and_extra_arguments_are_refused() {
     for (args, message) in [
-        (&["--no-such-command"][..], "Неизвестная команда"),
-        (&["speed"][..], "Неизвестная команда"),
-        (&["status", "extra"][..], "Лишние аргументы"),
-        (&["", "extra"][..], "Лишние аргументы"),
-        (&["doctor", "--unknown"][..], "Неизвестная опция для doctor"),
-        (&["doctor", "--json", "--fix"][..], "Лишние аргументы"),
+        (&["--no-such-command"][..], "Unknown command"),
+        (&["speed"][..], "Unknown command"),
+        (&["status", "extra"][..], "Unexpected arguments"),
+        (&["", "extra"][..], "Unexpected arguments"),
+        (&["doctor", "--unknown"][..], "Unknown option for doctor"),
+        (&["doctor", "--json", "--fix"][..], "Unexpected arguments"),
     ] {
         let output = run(args);
         assert_eq!(output.status.code(), Some(2), "{args:?}: {output:?}");
@@ -66,8 +66,12 @@ fn unknown_commands_and_extra_arguments_are_refused() {
 fn doctor_json_emits_structured_report() {
     let output = run(&["doctor", "--json"]);
     assert!(output.status.success(), "{output:?}");
-    let parsed: serde_json::Value = serde_json::from_slice(&output.stdout)
-        .unwrap_or_else(|err| panic!("invalid JSON from `doctor --json`: {err}\n{}", String::from_utf8_lossy(&output.stdout)));
+    let parsed: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|err| {
+        panic!(
+            "invalid JSON from `doctor --json`: {err}\n{}",
+            String::from_utf8_lossy(&output.stdout)
+        )
+    });
     assert_eq!(parsed["bypass_version"], env!("CARGO_PKG_VERSION"));
     assert_eq!(parsed["os"], std::env::consts::OS);
     assert_eq!(parsed["architecture"], std::env::consts::ARCH);

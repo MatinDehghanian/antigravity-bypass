@@ -103,7 +103,12 @@ fn is_forwarder_process() -> bool {
 fn user_log_roots() -> Vec<PathBuf> {
     if is_forwarder_process() {
         return context()
-            .map(|c| c.log_roots.into_iter().filter(|p| p.is_absolute()).collect())
+            .map(|c| {
+                c.log_roots
+                    .into_iter()
+                    .filter(|p| p.is_absolute())
+                    .collect()
+            })
             .unwrap_or_default();
     }
     #[cfg(windows)]
@@ -228,8 +233,8 @@ pub fn inherit_directory_owner(path: &std::path::Path) -> Result<(), String> {
     #[cfg(unix)]
     {
         use std::os::{fd::AsRawFd, unix::fs::MetadataExt};
-        let owner = fs::metadata(path.parent().ok_or("Нет каталога состояния")?)
-            .map_err(|e| e.to_string())?;
+        let owner =
+            fs::metadata(path.parent().ok_or("No state catalogue.")?).map_err(|e| e.to_string())?;
         let file = fs::File::open(path).map_err(|e| e.to_string())?;
         let meta = file.metadata().map_err(|e| e.to_string())?;
         if (meta.uid(), meta.gid()) != (owner.uid(), owner.gid())
@@ -288,7 +293,7 @@ fn without_dev_marker(bytes: &[u8]) -> Result<Option<Vec<u8>>, String> {
     let mut raw: serde_json::Value =
         serde_json::from_slice(bytes).map_err(|e| format!("network.json: {e}"))?;
     let Some(fields) = raw.as_object_mut() else {
-        return Err("network.json: ожидался JSON-объект".into());
+        return Err("network.json: Expected JSON object".into());
     };
     if fields.remove("provider_defaults_version").is_none() {
         return Ok(None);
@@ -403,10 +408,10 @@ fn forget_retired_provider(config: &mut Config, name: &str) {
 
 pub fn validate(config: &Config) -> Result<(), String> {
     if config.doh.len() > 8 || config.extra_udp.len() > 8 || config.log_roots.len() > 16 {
-        return Err("Слишком много провайдеров/каталогов в network.json".into());
+        return Err("There are too many providers or install directories in network.json".into());
     }
     if config.doh.is_empty() && config.extra_udp.is_empty() {
-        return Err("В network.json не осталось DNS-серверов. Для DoH удалите пустое поле doh. Для UDP добавьте серверы в extra_udp".into());
+        return Err("There are no DNS servers left in network.json. For DoH, remove the empty field doh. For UDP, add servers to extra_udp.".into());
     }
     let mut names = std::collections::HashSet::new();
     for provider in &config.extra_udp {
@@ -417,7 +422,7 @@ pub fn validate(config: &Config) -> Result<(), String> {
             || provider.name.chars().any(char::is_control)
             || !names.insert(provider.name.as_str())
         {
-            return Err("Некорректный UDP-провайдер в network.json".into());
+            return Err("Incorrect UDP provider in network.json".into());
         }
     }
     for provider in &config.doh {
@@ -433,11 +438,14 @@ pub fn validate(config: &Config) -> Result<(), String> {
             || provider.name.chars().any(char::is_control)
             || !names.insert(provider.name.as_str())
         {
-            return Err("DoH: нужны уникальное имя и HTTPS URL без пароля/фрагмента".into());
+            return Err(
+                "DoH: You need a unique name and HTTPS URL without a password or URL fragment"
+                    .into(),
+            );
         }
     }
     if config.log_roots.iter().any(|p| !p.is_absolute()) {
-        return Err("Каталоги журналов должны быть абсолютными".into());
+        return Err("Journal directories should be absolute.".into());
     }
     for list in [&config.disabled_providers, &config.provider_order] {
         let mut seen = std::collections::HashSet::new();
@@ -446,12 +454,13 @@ pub fn validate(config: &Config) -> Result<(), String> {
             .any(|name| !names.contains(name.as_str()) || !seen.insert(name))
         {
             return Err(
-                "Порядок/отключение DNS: неизвестное или повторяющееся имя провайдера".into(),
+                "DNS provider order or exclusions contain an unknown or duplicate provider name"
+                    .into(),
             );
         }
     }
     if config.disabled_providers.len() == names.len() {
-        return Err("Нужен хотя бы один включённый DNS-провайдер. Проверьте doh, extra_udp и disabled_providers в network.json".into());
+        return Err("You need at least one DNS provider enabled. Check doh, extra_udp and disabled_providers in network.json".into());
     }
     Ok(())
 }
@@ -511,7 +520,11 @@ mod tests {
         let defaults = Config::default();
         assert_eq!(defaults.provider_defaults_version, 3);
         assert_eq!(
-            defaults.doh.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(),
+            defaults
+                .doh
+                .iter()
+                .map(|p| p.name.as_str())
+                .collect::<Vec<_>>(),
             ["pereval.top", "magicdns.ru"]
         );
         let public: PublicConfig =
@@ -773,7 +786,7 @@ mod tests {
         let mut config: Config = serde_json::from_str(r#"{"doh":[]}"#).unwrap();
         upgrade_builtin_defaults(&mut config);
         let error = validate(&config).unwrap_err();
-        assert!(error.contains("удалите пустое поле doh"));
+        assert!(error.contains("remove the empty field doh"));
         assert!(error.contains("extra_udp"));
         assert!(config.doh.is_empty());
         config.extra_udp.push(UdpProvider {
@@ -811,7 +824,11 @@ mod tests {
                 config.disabled_providers = vec![name.into()];
                 let before = serde_json::to_value(&config).unwrap();
                 upgrade_builtin_defaults(&mut config);
-                assert_eq!(before, serde_json::to_value(&config).unwrap(), "{name} doh={use_doh}");
+                assert_eq!(
+                    before,
+                    serde_json::to_value(&config).unwrap(),
+                    "{name} doh={use_doh}"
+                );
                 assert!(validate(&config).is_ok());
             }
         }
@@ -918,10 +935,7 @@ mod tests {
     fn upgrade_log_roots_and_cli_log_root_never_add_relative_or_unexpanded_paths() {
         assert_eq!(cli_log_root_from_home(PathBuf::from("~")), None);
         assert_eq!(cli_log_root_from_home(PathBuf::from("~/subdir")), None);
-        assert_eq!(
-            cli_log_root_from_home(PathBuf::from("%USERPROFILE%")),
-            None
-        );
+        assert_eq!(cli_log_root_from_home(PathBuf::from("%USERPROFILE%")), None);
         assert_eq!(cli_log_root_from_home(PathBuf::from("relative")), None);
 
         let home = abs_path("/home/alice");

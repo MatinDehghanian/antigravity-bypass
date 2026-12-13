@@ -23,8 +23,7 @@ use std::{
 
 pub const RELEASES_LATEST_URL: &str =
     "https://github.com/vezlin1/antigravity-bypass-russia/releases/latest";
-pub const RELEASES_PAGE_URL: &str =
-    "https://github.com/vezlin1/antigravity-bypass-russia/releases";
+pub const RELEASES_PAGE_URL: &str = "https://github.com/vezlin1/antigravity-bypass-russia/releases";
 pub const CACHE_FILE_NAME: &str = "update-check.json";
 pub const CACHE_TTL_SECS: u64 = 24 * 60 * 60;
 pub const CHECK_TIMEOUT: Duration = Duration::from_millis(1800);
@@ -74,10 +73,7 @@ impl SemVer {
         if let Some(pre_str) = &pre {
             if pre_str.len() > 64
                 || pre_str.split('.').any(|part| {
-                    part.is_empty()
-                        || !part
-                            .bytes()
-                            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+                    part.is_empty() || !part.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
                 })
             {
                 return None;
@@ -289,7 +285,11 @@ fn fetch_latest_version_from(url: &str, timeout: Duration) -> Option<String> {
     if !response.status().is_redirection() {
         return None;
     }
-    let location = response.headers().get(reqwest::header::LOCATION)?.to_str().ok()?;
+    let location = response
+        .headers()
+        .get(reqwest::header::LOCATION)?
+        .to_str()
+        .ok()?;
     parse_location_tag(location)
 }
 
@@ -365,7 +365,7 @@ pub fn available_update() -> Option<UpdateInfo> {
 /// Formats a subtle 1-line Russian update notice for the menu.
 pub fn format_notice(info: &UpdateInfo) -> String {
     format!(
-        "Доступна новая версия v{} (у вас v{}) — обновитесь на GitHub Releases",
+        "A new version of v{} is available (you have v{}) - update on GitHub Releases",
         info.latest_version, info.current_version
     )
 }
@@ -395,7 +395,9 @@ mod tests {
             Some("3.2.0-rc.1".into())
         );
         assert_eq!(
-            parse_location_tag("https://github.com/vezlin1/antigravity-bypass-russia/releases/tag/3.10.2"),
+            parse_location_tag(
+                "https://github.com/vezlin1/antigravity-bypass-russia/releases/tag/3.10.2"
+            ),
             Some("3.10.2".into())
         );
         for invalid in [

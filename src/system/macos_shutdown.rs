@@ -86,7 +86,7 @@ fn protected_ancestors(
     let mut pid = current;
     while pid > 1 {
         if !protected.insert(pid) {
-            return Err("Не удалось проверить цепочку запуска утилиты: цикл PID".into());
+            return Err("Failed to check the utility launch chain: PID cycle".into());
         }
         pid = match processes.iter().find(|process| process.pid == pid) {
             Some(process) => process.parent,
@@ -195,7 +195,7 @@ where
         let now = elapsed();
         if now >= budget {
             return Err(format!(
-                "Обновление Antigravity (ShipIt: {}) ещё выполняется. Дождитесь завершения обновления и повторите операцию.",
+                "The Antigravity Update (ShipIt: {}) is still running. Wait until the update is complete and repeat the operation.",
                 active.join(", ")
             ));
         }
@@ -230,7 +230,7 @@ impl Shutdown {
             .iter()
             .any(|process| process.pid <= 1 || protected.contains(&process.pid))
         {
-            return Err("Утилита запущена из Antigravity. Сохраните работу и запустите утилиту в отдельном приложении Terminal, чтобы закрытие IDE не завершило саму утилиту.".into());
+            return Err("Save your work, then run the tool from a separate Terminal app so it can close Antigravity safely.".into());
         }
         let mut actions = Vec::new();
         for process in targets {
@@ -412,7 +412,7 @@ mod tests {
                 Duration::from_secs(3),
             )
             .unwrap_err();
-        assert!(error.contains("отдельном приложении Terminal"), "{error}");
+        assert!(error.contains("separate Terminal app"), "{error}");
         assert!(shutdown.requested.is_empty());
         for pid in [0, 1] {
             assert!(shutdown
@@ -528,7 +528,8 @@ mod tests {
             Path::new("/private/var/folders/xx/ShipIt"),
             &[
                 "/private/var/folders/xx/ShipIt".into(),
-                "/Users/u/Library/Caches/com.google.antigravity.ide.ShipIt/ShipItState.plist".into(),
+                "/Users/u/Library/Caches/com.google.antigravity.ide.ShipIt/ShipItState.plist"
+                    .into(),
             ],
         ));
         assert!(is_antigravity_shipit(
@@ -582,7 +583,10 @@ mod tests {
         env_only.extend_from_slice(b"FOO=com.google.antigravity.ShipIt\0");
         let parsed = parse_kern_procargs2(&env_only);
         assert_eq!(parsed, vec!["/path/to/ShipIt".to_string()]);
-        assert!(!is_antigravity_shipit(Path::new("/path/to/ShipIt"), &parsed));
+        assert!(!is_antigravity_shipit(
+            Path::new("/path/to/ShipIt"),
+            &parsed
+        ));
 
         assert!(parse_kern_procargs2(&[]).is_empty());
         assert!(parse_kern_procargs2(&0i32.to_ne_bytes()).is_empty());
@@ -661,10 +665,10 @@ mod native {
             let detail = if read == 0 {
                 io::Error::last_os_error().to_string()
             } else {
-                "неполный или некорректный ответ macOS".into()
+                "Incomplete or incorrect macOS response".into()
             };
             return Err(format!(
-                "Не удалось проверить родительский процесс PID {pid}: {detail}; повторите операцию из отдельного Terminal"
+                "Failed to verify the parent process of PID {pid}: {detail}; repeat the operation from a separate Terminal"
             ));
         }
         Ok(info.pbsi_ppid)
@@ -736,14 +740,7 @@ mod native {
             if let Ok(Some(process)) = inspect(pid) {
                 if let Some(name) = bundle(&process.executable).and_then(Path::file_stem) {
                     let name = name.to_str()?;
-                    return Some(
-                        if name == "Terminal" {
-                            "Терминал"
-                        } else {
-                            name
-                        }
-                        .into(),
-                    );
+                    return Some(if name == "Terminal" { "Terminal" } else { name }.into());
                 }
             }
         }
@@ -754,7 +751,7 @@ mod native {
         let count = unsafe { libc::proc_listallpids(std::ptr::null_mut(), 0) };
         if count <= 0 || count > 1_000_000 {
             return Err(format!(
-                "Список процессов macOS: {}",
+                "List of macOS processes: {}",
                 io::Error::last_os_error()
             ));
         }
@@ -768,7 +765,7 @@ mod native {
             };
             if count <= 0 {
                 return Err(format!(
-                    "Список процессов macOS: {}",
+                    "List of macOS processes: {}",
                     io::Error::last_os_error()
                 ));
             }
@@ -782,7 +779,7 @@ mod native {
             }
             pids.resize(pids.len() * 2, 0);
         }
-        Err("Список процессов macOS меняется; повторите операцию".into())
+        Err("macOS process list changes; repeat operation".into())
     }
 
     fn process_args(pid: u32) -> Vec<String> {
@@ -883,10 +880,9 @@ mod native {
             .iter()
             .map(|path| canonicalize_or_ancestor(path))
             .collect::<Result<_, _>>()?;
-        let patcher = std::fs::canonicalize(
-            &std::env::current_exe().map_err(|error| error.to_string())?,
-        )
-        .map_err(|error| error.to_string())?;
+        let patcher =
+            std::fs::canonicalize(&std::env::current_exe().map_err(|error| error.to_string())?)
+                .map_err(|error| error.to_string())?;
         Ok(Scope::new(files, patcher))
     }
 
@@ -897,10 +893,13 @@ mod native {
     ) -> Result<(), String> {
         if process.pid <= 1 || process.pid == std::process::id() || protected.contains(&process.pid)
         {
-            return Err(format!("Нельзя завершить защищённый PID {}", process.pid));
+            return Err(format!(
+                "Cannot stop protected process (PID {}).",
+                process.pid
+            ));
         }
-        let Some(current) = inspect(process.pid)
-            .map_err(|error| format!("Проверка PID {}: {error}", process.pid))?
+        let Some(current) =
+            inspect(process.pid).map_err(|error| format!("PID {}: {error}", process.pid))?
         else {
             return Ok(());
         };
@@ -908,7 +907,7 @@ mod native {
         // Re-read both executable and start time immediately before signaling.
         if !process.same_instance(&current) {
             return Err(format!(
-                "Процесс PID {} изменился; сигнал не отправлен",
+                "{} PID process changed; no signal sent",
                 process.pid
             ));
         }
@@ -923,7 +922,7 @@ mod native {
         if error.raw_os_error() == Some(libc::ESRCH) {
             Ok(())
         } else {
-            Err(format!("Завершение PID {}: {error}", process.pid))
+            Err(format!("Completion of PID {}: {error}", process.pid))
         }
     }
 
@@ -980,7 +979,7 @@ mod native {
                 }
                 remaining.sort();
                 remaining.dedup();
-                return Err(format!("Antigravity не освободила файлы: {}. Завершите указанные процессы вручную и повторите операцию.", remaining.join("; ")));
+                return Err(format!("Antigravity didn't release files: {}. Complete these processes manually and repeat the operation.", remaining.join("; ")));
             }
             for (process, signal) in
                 shutdown.actions(&targets, &protected, now, Duration::from_secs(3))?

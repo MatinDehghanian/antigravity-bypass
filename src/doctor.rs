@@ -40,10 +40,10 @@ pub enum Zone {
 impl Zone {
     pub fn label_ru(self) -> &'static str {
         match self {
-            Self::BypassBroken => "Сбой обхода (требуется ремонт)",
-            Self::UserEnvironment => "Среда / система пользователя",
-            Self::UpstreamClient => "Новая или повреждённая версия Antigravity",
-            Self::GoogleAccount => "Ограничение аккаунта Google (не баг обхода)",
+            Self::BypassBroken => "Failure to bypass (repair required)",
+            Self::UserEnvironment => "User environment/system",
+            Self::UpstreamClient => "New or damaged version of Antigravity",
+            Self::GoogleAccount => "Restriction of Google account (not a crawl bug)",
         }
     }
 
@@ -76,9 +76,9 @@ impl Severity {
 
     pub fn label_ru(self) -> &'static str {
         match self {
-            Self::Critical => "КРИТИЧНО",
-            Self::Warning => "ВНИМАНИЕ",
-            Self::Info => "ИНФО",
+            Self::Critical => "Critical.",
+            Self::Warning => "Attention",
+            Self::Info => "INFO",
         }
     }
 }
@@ -134,7 +134,7 @@ impl FixAction {
     /// Explicit Russian preview of the exact file/resource/setting that will be touched.
     pub fn preview_ru(&self) -> String {
         let admin_note = if self.requires_admin() && !system::privilege::is_admin() {
-            " [нужны права администратора/sudo]"
+            " [/sudoAdministrator Rights Needed]"
         } else {
             ""
         };
@@ -142,50 +142,50 @@ impl FixAction {
             Self::PruneSelfBinary => {
                 let path = config::directory().join("manual-installations.json");
                 format!(
-                    "Очистить ошибочные ссылки на саму утилиту в {} (перед изменением создаётся резервная копия)",
+                    "Clear erroneous links to the utility itself in {} (a backup is created before the change)",
                     system::env::display_path(&path)
                 )
             }
             Self::RepairLogDirPermissions => {
                 let dir = config::directory();
                 format!(
-                    "Восстановить владельца и права каталога журналов {}{admin_note}",
+                    "Restore the owner and permissions of the log directory {}{admin_note}",
                     system::env::display_path(&dir)
                 )
             }
             Self::RefreshServiceRegistration => {
                 let exe = system::service::installed_exe();
                 format!(
-                    "Обновить бинарник и регистрацию фоновой службы ({}) и пересоздать правила DNS/NRPT (с резервной копией службы){admin_note}",
+                    "Update the background service binary and registration ({}) and recreate the/NRPT DNS rules (with service backup){admin_note}",
                     system::env::display_path(&exe)
                 )
             }
             Self::CleanGoogleIpsFromHosts => {
                 let path = net::hosts::hosts_path();
                 format!(
-                    "Удалить блок ANTIGRAVITY-BYPASS-RUSSIA с прямыми IP Google из {} (с полной резервной копией hosts){admin_note}",
+                    "Delete the ANTIGRAVITY-BYPASS-RUSSIA block with Google's direct IP from {} (with full hosts backup){admin_note}",
                     system::env::display_path(&path)
                 )
             }
             Self::CleanDeadLocalProxies => {
-                "Отключить/удалить неработающие локальные прокси (WinINET / переменные / settings.json) с резервной копией dead-proxy-backup-*.json".into()
+                "Disable or remove unresponsive local proxies (WinINET / variables / settings.json) with dead-proxy-backup-*.json backup".into()
             }
             Self::DisableDeadForeignNrpt {
                 count,
                 dead_servers,
             } => {
                 let servers = if dead_servers.is_empty() {
-                    "неотвечающие DNS".to_owned()
+                    "DNS-responsive".to_owned()
                 } else {
                     dead_servers.join(", ")
                 };
                 format!(
-                    "Временно отключить нерабочие сторонние правила NRPT ({count} шт., DNS: {servers}) с сохранением полной резервной копии в foreign-nrpt-backup.json (автоматически восстановятся при откате [6]){admin_note}"
+                    "Temporarily disable non-working third-party NRPT rules ({count} pcs., DNS: {servers}) while maintaining a full backup in foreign-nrpt-backup.json (automatically recover upon [6]rollback){admin_note}"
                 )
             }
             Self::RotateActiveRelay => {
                 format!(
-                    "Переключить активные закреплённые релеи Antigravity на следующие рабочие кандидаты из proxy_rank.conf и обновить hosts{admin_note}"
+                    "Switch Antigravity’s active fixed relays to the following working candidates from proxy_rank.conf and update hosts{admin_note}"
                 )
             }
             Self::GuideForeignPort53 {
@@ -194,15 +194,15 @@ impl FixAction {
             } => {
                 let who = if owners.is_empty() {
                     if *foreign_127_65_71_1 {
-                        "сторонний обход (ответ 127.65.71.0/24)".to_owned()
+                        "third-party bypass (answer 127.65.71.0/24)".to_owned()
                     } else {
-                        "сторонний DNS-процесс".to_owned()
+                        "third-party DNS process".to_owned()
                     }
                 } else {
                     owners.join(", ")
                 };
                 format!(
-                    "Только инструкция (процесс не завершается автоматически): показать путь и команду остановки для {who}"
+                    "Instruction only (the process does not end automatically): show the path and stop command for {who}"
                 )
             }
         }
@@ -241,17 +241,17 @@ impl DoctorReport {
     /// Contains zero paths, usernames, tokens, or raw logs.
     pub fn issue_summary_header(&self) -> [String; 4] {
         let update_suffix = match (&self.latest_version, self.update_available) {
-            (Some(latest), true) => format!(" [доступна v{latest}]"),
+            (Some(latest), true) => format!(" [available v{latest}]"),
             _ => String::new(),
         };
         let line1 = format!(
-            "Версия утилиты: v{} ({}/{}){update_suffix}",
+            "Utility version: v{} ({}/{}){update_suffix}",
             self.bypass_version, self.os, self.architecture
         );
         let line2 = format!(
-            "Зона диагноза: {}",
+            "Zone of diagnosis: {}",
             self.primary_zone.map_or_else(
-                || "OK (проблем не обнаружено)".to_owned(),
+                || "OK (no problems detected)".to_owned(),
                 |zone| format!("{} [{}]", zone.label_ru(), zone.code())
             )
         );
@@ -264,8 +264,8 @@ impl DoctorReport {
                 .collect::<Vec<_>>()
                 .join(", ")
         };
-        let line3 = format!("Коды Doctor: {codes}");
-        let line4 = format!("Модель (журнал): {}", self.model_state);
+        let line3 = format!("Codes Doctor: {codes}");
+        let line4 = format!("Model (log): {}", self.model_state);
         [line1, line2, line3, line4]
     }
 
@@ -300,11 +300,7 @@ impl DoctorReport {
     }
 
     pub fn is_account_only(&self) -> bool {
-        !self.findings.is_empty()
-            && self
-                .findings
-                .iter()
-                .all(|f| f.zone == Zone::GoogleAccount)
+        !self.findings.is_empty() && self.findings.iter().all(|f| f.zone == Zone::GoogleAccount)
     }
 }
 
@@ -429,10 +425,7 @@ pub fn analyze(report: &Value) -> DoctorReport {
     let system_network = &checks["system_network"];
     let last_attempt = &report["last_attempt"];
 
-    let model_state = model_obs["state"]
-        .as_str()
-        .unwrap_or("unknown")
-        .to_owned();
+    let model_state = model_obs["state"].as_str().unwrap_or("unknown").to_owned();
     let last_failure_state = model_obs["last_failure"]["state"].as_str();
 
     let owned_hosts: Vec<(String, String)> = report["hosts"]["owned_entries"]
@@ -491,9 +484,9 @@ pub fn analyze(report: &Value) -> DoctorReport {
             id: "self_binary_in_manual_paths".into(),
             zone: Zone::UserEnvironment,
             severity: Severity::Critical,
-            title_ru: format!("В пункте [4] указан сам файл утилиты ({names})"),
-            explanation_ru: "Утилита добавлена в ручные пути установки Antigravity и пытается закрыть/пропатчить саму себя вместо Antigravity.".into(),
-            action_hint_ru: "Удалите ошибочный путь из manual-installations.json (автоисправление доступно) и при необходимости укажите папку установки Antigravity в пункте [4].".into(),
+            title_ru: format!("In [4] , the utility file itself ({names}) is specified."),
+            explanation_ru: "A manual Antigravity installation path points to the tool itself. This can cause the tool to try closing or patching its own executable.".into(),
+            action_hint_ru: "Remove the erroneous path from manual-installations.json (auto-fix available) and, if necessary, specify the Antigravity installation folder in [4].".into(),
             fix: Some(FixAction::PruneSelfBinary),
         });
     }
@@ -509,9 +502,9 @@ pub fn analyze(report: &Value) -> DoctorReport {
             id: "config_dir_root_owned".into(),
             zone: Zone::BypassBroken,
             severity: Severity::Warning,
-            title_ru: "Недостаточно прав или владелец root у каталога настроек/логов".into(),
-            explanation_ru: "Каталог AntigravityBypass/network стал недоступен обычному пользователю (обычно после запуска через sudo).".into(),
-            action_hint_ru: "Запустите безопасное восстановление владельца каталога через Auto-Doctor (--fix) или пункт [1].".into(),
+            title_ru: "The settings or log directory is inaccessible or owned by root".into(),
+            explanation_ru: "The AntigravityBypass/network directory became unavailable to the average user (usually after running via sudo).".into(),
+            action_hint_ru: "Run the safe recovery of the directory owner via Auto-Doctor (--fix) or [1].".into(),
             fix: Some(FixAction::RepairLogDirPermissions),
         });
     }
@@ -530,11 +523,11 @@ pub fn analyze(report: &Value) -> DoctorReport {
             zone: Zone::BypassBroken,
             severity: Severity::Critical,
             title_ru: format!(
-                "В файле hosts записаны прямые IP Google ({})",
+                "The hosts file contains direct Google IP ({})",
                 google_hosts.join(", ")
             ),
-            explanation_ru: "Записи hosts перенаправляют Antigravity напрямую на серверы Google в обход прокси — Google отклоняет запросы по региону.".into(),
-            action_hint_ru: "Очистите блок hosts через Auto-Doctor (с резервной копией) и повторно выполните пункт [1] в актуальной версии утилиты.".into(),
+            explanation_ru: "Hosts entries redirect Antigravity directly to Google’s servers, bypassing the proxy – Google rejects requests by region.".into(),
+            action_hint_ru: "Clean the hosts block through Auto-Doctor (with backup) and re-execute the [1] option in the current version of the utility.".into(),
             fix: Some(FixAction::CleanGoogleIpsFromHosts),
         });
     }
@@ -550,7 +543,8 @@ pub fn analyze(report: &Value) -> DoctorReport {
             .filter_map(|s| s.parse::<IpAddr>().ok())
             .any(net::is_foreign_ag_dns_ip);
     let foreign_ag_dns = service["foreign_ag_dns_detected"].as_bool() == Some(true);
-    let last_attempt_port53 = last_attempt["first_error"]["reason"].as_str() == Some("port_53_busy");
+    let last_attempt_port53 =
+        last_attempt["first_error"]["reason"].as_str() == Some("port_53_busy");
     if service_status == "port_53_conflict"
         || foreign_dns_flag
         || foreign_127_65_71_1
@@ -566,15 +560,15 @@ pub fn analyze(report: &Value) -> DoctorReport {
             .collect();
         let owner_text = if owners.is_empty() {
             if foreign_127_65_71_1 {
-                "сторонний обход (ответ 127.65.71.0/24)".to_owned()
+                "third-party bypass (answer 127.65.71.0/24)".to_owned()
             } else {
-                "неизвестная программа".to_owned()
+                "unknown".to_owned()
             }
         } else {
             owners.join(", ")
         };
         let extra = if foreign_127_65_71_1 || foreign_ag_dns {
-            " Обнаружен чужой экземпляр ag_dns.exe / другого обхода (127.65.71.0/24)."
+            " An alien instance of ag_dns.exe / other bypass (127.65.71.0/24) has been detected."
         } else {
             ""
         };
@@ -582,11 +576,11 @@ pub fn analyze(report: &Value) -> DoctorReport {
             id: "port_53_conflict".into(),
             zone: Zone::UserEnvironment,
             severity: Severity::Critical,
-            title_ru: format!("Конфликт на UDP-порту 53: порт занят ({owner_text})"),
+            title_ru: format!("UDP port 53 conflict: port occupied ({owner_text})"),
             explanation_ru: format!(
-                "Локальный DNS-релей не может обслуживать запросы, потому что UDP-порт 53 занят сторонней программой.{extra}"
+                "The local DNS relay cannot service requests because UDP port 53 is occupied by a third-party program.{extra}"
             ),
-            action_hint_ru: "Остановите конфликтующий процесс или службу вручную (Auto-Doctor покажет полный путь и точную команду, не завершая чужие процессы без вашего участия), затем выполните пункт [1].".into(),
+            action_hint_ru: "Stop a conflicting process or service manually (Auto-Doctor will show the full path and exact command without completing someone else’s processes without your involvement), then execute [1].".into(),
             fix: Some(FixAction::GuideForeignPort53 {
                 owners,
                 foreign_127_65_71_1,
@@ -603,9 +597,9 @@ pub fn analyze(report: &Value) -> DoctorReport {
             id: "service_binary_mismatch".into(),
             zone: Zone::BypassBroken,
             severity: Severity::Critical,
-            title_ru: "Фоновая DNS-служба работает от устаревшей версии утилиты".into(),
-            explanation_ru: "Установленный бинарник ag_dns и/или регистрация службы не совпадают с текущей версией утилиты — старые правила DNS могут не работать.".into(),
-            action_hint_ru: "Обновите бинарник, регистрацию службы и правила DNS через Auto-Doctor (--fix) или пункт [1].".into(),
+            title_ru: "Background DNS-service works from an outdated version of the utility".into(),
+            explanation_ru: "Installed binary ag_dns or its service registration does not match the current version of the utility — the old DNS rules may not work.".into(),
+            action_hint_ru: "Update the binary, service registration, and DNS rules via Auto-Doctor (--fix) or [1].".into(),
             fix: Some(FixAction::RefreshServiceRegistration),
         });
     }
@@ -631,13 +625,13 @@ pub fn analyze(report: &Value) -> DoctorReport {
     {
         let (title, explanation) = if wfp_blocked {
             (
-                "Фоновая служба запущена, но UDP-порт 53 не отвечает (возможна блокировка фаерволом/WFP)".to_owned(),
-                "Порт готовности службы 15353 отвечает, но локальный DNS-порт 53 заблокирован фаерволом, антивирусом или VPN (WFP).".to_owned(),
+                "Background service is running, but UDP port 53 is not responding (/WFPfirewall may be blocked)".to_owned(),
+                "The service readiness port 15353 responds, but the local DNS port 53 is blocked by a firewall, antivirus, or VPN (WFP).".to_owned(),
             )
         } else {
             (
-                format!("Фоновая DNS-служба неисправна (статус: {service_status})"),
-                "Локальный DNS-релей не запущен или не отвечает на рабочие порты при настроенном обходе.".to_owned(),
+                format!("Background DNS service is faulty (status: {service_status})"),
+                "Local DNS relays are not running or responding to work ports when configured bypass.".to_owned(),
             )
         };
         push_unique(&mut findings, Finding {
@@ -646,7 +640,7 @@ pub fn analyze(report: &Value) -> DoctorReport {
             severity: Severity::Critical,
             title_ru: title,
             explanation_ru: explanation,
-            action_hint_ru: "Переустановите/перезапустите службу через Auto-Doctor (--fix) или пункт [1]; если порт 53 блокирует фаервол/VPN — добавьте ag_dns в исключения.".into(),
+            action_hint_ru: "Reinstall or restart the service with Auto-Doctor (--fix) or option [1]. If the firewall or VPN blocks port 53, add an exception for ag_dns.".into(),
             fix: Some(FixAction::RefreshServiceRegistration),
         });
     }
@@ -679,7 +673,7 @@ pub fn analyze(report: &Value) -> DoctorReport {
                 && item["tcp_reachable"].as_bool() == Some(false)
             {
                 if let Some(port) = item["loopback_port"].as_u64() {
-                    dead_proxy_ports.insert(format!("системный прокси (127.0.0.1:{port})"));
+                    dead_proxy_ports.insert(format!("System proxy (127.0.0.1:{port})"));
                 }
             }
         }
@@ -697,7 +691,7 @@ pub fn analyze(report: &Value) -> DoctorReport {
         || last_failure_state == Some("dead_local_proxy");
     if dead_proxy_detected {
         let detail = if dead_proxy_ports.is_empty() {
-            "локальный адрес 127.0.0.1".to_owned()
+            "local address 127.0.0.1".to_owned()
         } else {
             dead_proxy_ports
                 .iter()
@@ -709,17 +703,15 @@ pub fn analyze(report: &Value) -> DoctorReport {
             id: "dead_local_proxy".into(),
             zone: Zone::UserEnvironment,
             severity: Severity::Critical,
-            title_ru: format!("Обнаружен неработающий локальный прокси: {detail}"),
-            explanation_ru: "Остаточный прокси от VPN или другого патчера (например, 127.0.0.1:53129 или 127.0.0.1:8585) отклоняет соединения Antigravity.".into(),
-            action_hint_ru: "Очистите неработающие настройки прокси через Auto-Doctor (--fix, с сохранением резервной копии) и перезапустите Antigravity.".into(),
+            title_ru: format!("Detected local proxy: {detail}"),
+            explanation_ru: "A residual proxy from a VPN or other patcher (e.g. 127.0.0.1:53129 or 127.0.0.1:858585) rejects Antigravity connections.".into(),
+            action_hint_ru: "Clear the broken proxy settings via Auto-Doctor (--fix, with backup saved) and restart Antigravity.".into(),
             fix: Some(FixAction::CleanDeadLocalProxies),
         });
     }
 
     // 8. #81 — Foreign NRPT / split-DNS rules overriding Google domains with external DNS
-    let dead_nrpt_count = checks["dead_foreign_nrpt"]["count"]
-        .as_u64()
-        .unwrap_or(0) as usize;
+    let dead_nrpt_count = checks["dead_foreign_nrpt"]["count"].as_u64().unwrap_or(0) as usize;
     let mut dead_nrpt_servers: BTreeSet<String> = BTreeSet::new();
     if let Some(arr) = checks["dead_foreign_nrpt"]["rules"].as_array() {
         for rule in arr {
@@ -772,7 +764,7 @@ pub fn analyze(report: &Value) -> DoctorReport {
         let mut combined_servers = foreign_dns_servers;
         combined_servers.extend(dead_nrpt_servers);
         let list = if combined_servers.is_empty() {
-            "неотвечающие DNS-серверы".to_owned()
+            "unresponsive DNS servers".to_owned()
         } else {
             combined_servers
                 .iter()
@@ -782,16 +774,16 @@ pub fn analyze(report: &Value) -> DoctorReport {
                 .join(", ")
         };
         let hint = if dead_nrpt_fix.is_some() {
-            "Отключите нерабочие сторонние правила NRPT через Auto-Doctor (--fix, с сохранением резервной копии для автоматического отката [6]) и повторите пункт [1]."
+            "Disable non-working third-party NRPT rules via Auto-Doctor (--fix, save backup for [6]automatic rollback) and repeat [1]."
         } else {
-            "Проверьте и удалите устаревшие правила NRPT / сторонний SmartDNS (PowerShell: Get-DnsClientNrptRule), затем повторите пункт [1]."
+            "Check and remove the outdated NRPT/Third-Party SmartDNS (PowerShell: Get-DnsClientNrptRule) rules, then repeat the [1]clause."
         };
         push_unique(&mut findings, Finding {
             id: "foreign_nrpt_or_dns_override".into(),
             zone: Zone::UserEnvironment,
             severity: Severity::Critical,
-            title_ru: format!("Домены Google перекрыты сторонними правилами DNS/NRPT ({list})"),
-            explanation_ru: "В системе активны сторонние правила NRPT/split-DNS для доменов Google, перенаправляющие запросы мимо нашего локального релея.".into(),
+            title_ru: format!("Google domains are blocked by third-party DNS rules/NRPT ({list})"),
+            explanation_ru: "Third-party NRPT/split-DNS rules for Google domains are active in the system, redirecting queries past our local relay.".into(),
             action_hint_ru: hint.into(),
             fix: dead_nrpt_fix,
         });
@@ -843,10 +835,7 @@ pub fn analyze(report: &Value) -> DoctorReport {
             }
         }
         if conn["looks_like_google"].as_bool() == Some(true) {
-            let ip_text = ips
-                .first()
-                .map(|ip| format!(" ({ip})"))
-                .unwrap_or_default();
+            let ip_text = ips.first().map(|ip| format!(" ({ip})")).unwrap_or_default();
             if is_agent {
                 leaked_agent_hosts.push(format!("{host}{ip_text}"));
             } else {
@@ -884,11 +873,11 @@ pub fn analyze(report: &Value) -> DoctorReport {
             zone: Zone::BypassBroken,
             severity: Severity::Critical,
             title_ru: format!(
-                "Утечка трафика напрямую на Google: {}",
+                "Traffic Leaked Directly to Google: {}",
                 leaked_agent_hosts.join(", ")
             ),
-            explanation_ru: "Домены Antigravity разрешаются в прямые IP-адреса Google в обход релея — API Google вернёт региональный отказ.".into(),
-            action_hint_ru: "Проверьте системный DNS, отключите DoH/VPN, очистите прямые IP Google из hosts и повторно выполните пункт [1].".into(),
+            explanation_ru: "Antigravity domains are allowed into direct Google IP addresses, bypassing the relay - the Google API will return the regional refusal.".into(),
+            action_hint_ru: "Check system DNS, disable DoH/VPN, clear Google’s direct IP from hosts, and re-execute [1].".into(),
             fix,
         });
     }
@@ -899,11 +888,11 @@ pub fn analyze(report: &Value) -> DoctorReport {
             zone: Zone::UserEnvironment,
             severity: Severity::Warning,
             title_ru: format!(
-                "Веб-сервисы идут напрямую на Google: {}",
+                "Web services go directly to Google: {}",
                 leaked_web_hosts.join(", ")
             ),
-            explanation_ru: "Для gemini.google.com / aistudio.google.com системный DNS вернул прямой IP Google (часто из-за Безопасного DNS в браузере или VPN).".into(),
-            action_hint_ru: "Отключите «Безопасный DNS» (DoH) в браузере и при необходимости повторите пункт [1]. На Antigravity App/IDE это не влияет.".into(),
+            explanation_ru: "For gemini.google.com / aistudio.google.com , the system DNS returned Google’s direct IP (often due to Secure DNS in the browser or VPN).".into(),
+            action_hint_ru: "Turn off Safe DNS (DoH) in your browser and, if necessary, repeat [1]. Antigravity App/IDE is not affected.".into(),
             fix: None,
         });
     }
@@ -917,7 +906,10 @@ pub fn analyze(report: &Value) -> DoctorReport {
         for &host in provider::NRPT_AGENT {
             let mut host_sub = false;
             let mut host_pass = false;
-            for row in providers.iter().filter(|r| r["host"].as_str() == Some(host)) {
+            for row in providers
+                .iter()
+                .filter(|r| r["host"].as_str() == Some(host))
+            {
                 total_agent_probes += 1;
                 match row["status"].as_str().unwrap_or("") {
                     "substituted" => {
@@ -938,9 +930,9 @@ pub fn analyze(report: &Value) -> DoctorReport {
                 id: "dns_providers_unreachable".into(),
                 zone: Zone::UserEnvironment,
                 severity: Severity::Critical,
-                title_ru: "Все DNS-провайдеры обхода (DoH) недоступны".into(),
-                explanation_ru: "Ни один из настроенных DoH-провайдеров не ответил из текущей сети (возможна блокировка провайдером, роутером или фаерволом).".into(),
-                action_hint_ru: "Попробуйте другую сеть (например, раздачу с телефона), проверьте network.json или временно включите VPN.".into(),
+                title_ru: "All DNS bypass providers (DoHs) are not available".into(),
+                explanation_ru: "None of the configured DoH providers responded from the current network (it is possible to block the provider, router or firewall).".into(),
+                action_hint_ru: "Try another network (such as handouts from your phone), check out network.json , or temporarily turn on a VPN.".into(),
                 fix: None,
             });
         } else if !passthrough_hosts.is_empty() {
@@ -958,9 +950,9 @@ pub fn analyze(report: &Value) -> DoctorReport {
                 id: "dns_provider_passthrough".into(),
                 zone: Zone::BypassBroken,
                 severity: sev,
-                title_ru: format!("DNS-провайдер вернул PASSTHROUGH (прямой IP Google) для {list}"),
-                explanation_ru: "Умный DNS не подменил домен и отдал прямой адрес Google — возможна утечка региона.".into(),
-                action_hint_ru: "Повторите пункт [1] или смените DNS-провайдера в network.json.".into(),
+                title_ru: format!("DNS provider returns PASSTHROUGH (Google's direct IP) to {list}"),
+                explanation_ru: "Smart DNS did not replace the domain and gave a direct address to Google - a possible leak of the region.".into(),
+                action_hint_ru: "Repeat [1] or change your DNS provider to network.json.".into(),
                 fix: None,
             });
         }
@@ -977,49 +969,52 @@ pub fn analyze(report: &Value) -> DoctorReport {
         || recent_region_refusal;
     if has_actual_refusal || !ru_relay_hits.is_empty() {
         let ips = ru_relay_hits.iter().cloned().collect::<Vec<_>>().join(", ");
-        let rotate_fix = (bypass_active && service_status == "running")
-            .then_some(FixAction::RotateActiveRelay);
+        let rotate_fix =
+            (bypass_active && service_status == "running").then_some(FixAction::RotateActiveRelay);
         let (severity, title_ru, explanation_ru) = if has_actual_refusal {
             let relay_note = if ips.is_empty() {
                 String::new()
             } else {
-                format!(" Выбран российский/геоблокированный релей ({ips}).")
+                format!(" Selected Russia-based or region-blocked relay ({ips}).")
             };
             (
                 Severity::Critical,
-                "Региональный отказ Google API (HTTP 400 FAILED_PRECONDITION)".to_owned(),
-                format!("Google отклонил запрос по геолокации выходного узла.{relay_note}"),
+                "Google API regional failure (HTTP 400 FAILED_PRECONDITION)".to_owned(),
+                format!("Google rejects request for exit node geolocation.{relay_note}"),
             )
         } else {
             (
                 Severity::Warning,
-                format!("В маршруте выбран проблемный/российский релей ({ips})"),
+                format!("The selected route uses an unreliable or Russia-based relay ({ips})."),
                 format!(
-                    "Выбран выходной узел ({ips}), по которому Google часто возвращает HTTP 400 FAILED_PRECONDITION (фактического отказа в последних логах пока не зафиксировано)."
+                    "The output node ({ips}) is selected, where Google often returns HTTP 400 FAILED_PRECONDITION (the actual failure in the last logs has not yet been recorded)."
                 ),
             )
         };
         let action_hint_ru = if rotate_fix.is_some() {
-            "Попробуйте переключить активный релей (Auto-Doctor --fix) или отключите VPN и повторите пункт [1]."
+            "Try switching the active relay (Auto-Doctor --fix) or disabling the VPN and repeating [1]."
         } else {
-            "Обновите службу или повторите пункт [1] для смены релея (при наличии VPN временно отключите его)."
+            "Update the service or repeat the [1] option to change the relay (if you have a VPN, temporarily turn it off)."
         };
-        push_unique(&mut findings, Finding {
-            id: "geo_blocked_relay_or_region_refusal".into(),
-            zone: Zone::BypassBroken,
-            severity,
-            title_ru,
-            explanation_ru,
-            action_hint_ru: action_hint_ru.into(),
-            fix: rotate_fix,
-        });
+        push_unique(
+            &mut findings,
+            Finding {
+                id: "geo_blocked_relay_or_region_refusal".into(),
+                zone: Zone::BypassBroken,
+                severity,
+                title_ru,
+                explanation_ru,
+                action_hint_ru: action_hint_ru.into(),
+                fix: rotate_fix,
+            },
+        );
     }
 
     // 12. #69 / #75 / #96 / #21 — TUN VPN Fake-IP, IPv6 leak, zapret TLS conflict
     let egress_fake_ip = checks["egress"]["fake_ip_active"].as_bool() == Some(true);
     if !fake_ip_hosts.is_empty() || egress_fake_ip {
         let target_text = if fake_ip_hosts.is_empty() {
-            "интерфейс/маршрут VPN".to_owned()
+            "VPN interface or route".to_owned()
         } else {
             fake_ip_hosts.join(", ")
         };
@@ -1028,10 +1023,10 @@ pub fn analyze(report: &Value) -> DoctorReport {
             zone: Zone::UserEnvironment,
             severity: Severity::Warning,
             title_ru: format!(
-                "Обнаружен перехват TUN VPN (Fake-IP 198.18.x.x / 240.x.x.x): {target_text}"
+                "TUN VPN intercepted (Fake-IP 198.18.x.x /240.x.x.x): {target_text}"
             ),
-            explanation_ru: "Активный TUN-интерфейс VPN (Clash/Mihomo/Sing-box/Throne/Amnezia) подменяет DNS на диапазон Fake-IP (198.18.0.0/15 или 240.0.0.0/4).".into(),
-            action_hint_ru: "Если VPN зарубежный — используйте режим только патча файлов (пункт [2]); иначе временно отключите TUN VPN и повторите пункт [1].".into(),
+            explanation_ru: "An active TUN VPN interface (Clash/Mihomo/Sing-box/Throne/Amnezia) replaces DNS with a Fake-IP range (198.18.0.0/15 or 240.0.0.0/4).".into(),
+            action_hint_ru: "If the VPN is foreign, use only the file patch mode ( [2]); otherwise temporarily disable the TUN VPN and repeat the [1]option.".into(),
             fix: None,
         });
     }
@@ -1041,11 +1036,11 @@ pub fn analyze(report: &Value) -> DoctorReport {
             zone: Zone::UserEnvironment,
             severity: Severity::Warning,
             title_ru: format!(
-                "Используется IPv6 для доменов Google: {}",
+                "Used IPv6 for Google domains: {}",
                 ipv6_hosts.join(", ")
             ),
-            explanation_ru: "IPv6-записи (AAAA) могут обходить IPv4-правила hosts и сливать реальный регион провайдера.".into(),
-            action_hint_ru: "Проверьте, что фоновая служба обхода активна (пункт [1]), и при необходимости отключите IPv6 на сетевом адаптере.".into(),
+            explanation_ru: "IPv6 records (AAAA) can bypass hosts’ IPv4 rules and merge the provider’s real region.".into(),
+            action_hint_ru: "Check that the background bypass service is active ( [1]), and disable IPv6 on the network adapter if necessary.".into(),
             fix: None,
         });
     }
@@ -1056,12 +1051,12 @@ pub fn analyze(report: &Value) -> DoctorReport {
             id: "zapret_tls_conflict".into(),
             zone: Zone::UserEnvironment,
             severity: Severity::Warning,
-            title_ru: "Конфликт zapret (winws.exe) при установке TLS-соединения".into(),
+            title_ru: "zapret (winws.exe) conflict when installing a TLS connection".into(),
             explanation_ru: format!(
-                "Запущен zapret/WinDivert и зафиксированы обрывы TLS для {}.",
+                "zapret or WinDivert is running, and TLS connections dropped for {}.",
                 tls_failed_hosts.join(", ")
             ),
-            action_hint_ru: "Добавьте домены Google AI и IP релеев в список исключений zapret или временно остановите winws.exe.".into(),
+            action_hint_ru: "Add Google AI and IP relay domains to the zapret exception list or temporarily stop winws.exe.".into(),
             fix: None,
         });
     }
@@ -1114,11 +1109,11 @@ pub fn analyze(report: &Value) -> DoctorReport {
             zone: Zone::UpstreamClient,
             severity: Severity::Critical,
             title_ru: format!(
-                "Повреждённый бинарный файл Antigravity: {}",
+                "Previous Previous post: Antigravity: {}",
                 corrupt_files.join(", ")
             ),
-            explanation_ru: "Секции исполняемого файла повреждены или усечены (invalid_section) — патчер безопасно отказался его изменять.".into(),
-            action_hint_ru: "Переустановите Antigravity с официального сайта и повторите пункт [1].".into(),
+            explanation_ru: "Sections of the executable file are corrupted or truncated (invalid_section) - the patcher safely refused to change it.".into(),
+            action_hint_ru: "Reinstall Antigravity from the official website and repeat [1].".into(),
             fix: None,
         });
     }
@@ -1128,11 +1123,11 @@ pub fn analyze(report: &Value) -> DoctorReport {
             zone: Zone::UpstreamClient,
             severity: Severity::Critical,
             title_ru: format!(
-                "Неподдерживаемая версия компонента Antigravity: {}",
+                "Unsupported version of the Antigravity component: {}",
                 unsupported_files.join(", ")
             ),
-            explanation_ru: "Google обновил код Antigravity / расширения, и текущий профиль патчера не распознал сигнатуру файла.".into(),
-            action_hint_ru: "Скачайте свежую версию утилиты на GitHub Releases; если проблема сохраняется на последней версии — приложите отчёт [7] в шаблон «Новая версия клиента».".into(),
+            explanation_ru: "Google has updated the Antigravity/extension code, and the current patcher profile did not recognize the file signature.".into(),
+            action_hint_ru: "Download the latest version of the utility on GitHub Releases; if the problem persists on the latest version, attach the [7] report to the New Client Version template.".into(),
             fix: None,
         });
     }
@@ -1142,11 +1137,11 @@ pub fn analyze(report: &Value) -> DoctorReport {
             zone: Zone::UpstreamClient,
             severity: Severity::Critical,
             title_ru: format!(
-                "Частично пропатченный файл: {}",
+                "Partially Patched File: {}",
                 partial_files.join(", ")
             ),
-            explanation_ru: "Файл находится в промежуточном состоянии после незавершённого патча или стороннего модификатора.".into(),
-            action_hint_ru: "Выполните откат (пункт [6]); если резервная копия отсутствует — переустановите соответствующий компонент Antigravity и повторите пункт [1].".into(),
+            explanation_ru: "The file is in an intermediate state after an unfinished patch or third-party modifier.".into(),
+            action_hint_ru: "Do rollback ( [6]); if there is no backup, reinstall the appropriate Antigravity component and repeat [1].".into(),
             fix: None,
         });
     }
@@ -1157,30 +1152,33 @@ pub fn analyze(report: &Value) -> DoctorReport {
             .collect::<Vec<_>>()
             .join(", ");
         let mac_hint = if os == "macos" {
-            " На macOS автообновитель ShipIt мог вернуть файл в исходное состояние."
+            " On macOS, ShipIt auto-update could return the file to its original state."
         } else {
             ""
         };
-        push_unique(&mut findings, Finding {
-            id: "client_not_patched".into(),
-            zone: Zone::UserEnvironment,
-            severity: Severity::Warning,
-            title_ru: format!("Не настроены файлы Antigravity: {comps}"),
-            explanation_ru: format!(
-                "Обход сети включён, но файлы клиента находятся в состоянии Stock.{mac_hint}"
-            ),
-            action_hint_ru: "Закройте Antigravity и выполните пункт [1] или [2].".into(),
-            fix: None,
-        });
+        push_unique(
+            &mut findings,
+            Finding {
+                id: "client_not_patched".into(),
+                zone: Zone::UserEnvironment,
+                severity: Severity::Warning,
+                title_ru: format!("Antigravity files need setup: {comps}"),
+                explanation_ru: format!(
+                    "Network bypass enabled, but client files are in Stock state.{mac_hint}"
+                ),
+                action_hint_ru: "Close Antigravity and run [1] or [2].".into(),
+                fix: None,
+            },
+        );
     }
     if installations["duplicate_cli_count"].as_u64().unwrap_or(0) > 1 {
         push_unique(&mut findings, Finding {
             id: "duplicate_cli_in_path".into(),
             zone: Zone::UserEnvironment,
             severity: Severity::Warning,
-            title_ru: "Обнаружено несколько копий Antigravity CLI (agy) в PATH".into(),
-            explanation_ru: "Терминал может запускать старую/непропатченную копию agy, перекрывающую актуальную.".into(),
-            action_hint_ru: "Проверьте `where agy` (Windows) или `which -a agy` (macOS/Linux) и удалите лишнюю копию.".into(),
+            title_ru: "Multiple copies of Antigravity CLI (agy) found in PATH".into(),
+            explanation_ru: "The terminal can run an outdated or unpatched copy of agy ahead of the current one.".into(),
+            action_hint_ru: "Check for `where agy` (Windows) or `which -a agy` (macOS/Linux) and delete the extra copy.".into(),
             fix: None,
         });
     }
@@ -1192,9 +1190,9 @@ pub fn analyze(report: &Value) -> DoctorReport {
                 id: "account_license_3501".into(),
                 zone: Zone::GoogleAccount,
                 severity: Severity::Info,
-                title_ru: "Ошибка лицензии аккаунта Google (#3501 / SUBSCRIPTION_REQUIRED)".into(),
-                explanation_ru: "Это ограничение лицензии на стороне аккаунта Google, а НЕ ошибка патчера или сетевого обхода.".into(),
-                action_hint_ru: "Проверьте подписку или войдите под другим аккаунтом Google. Создавать GitHub Issue не требуется.".into(),
+                title_ru: "Google Account License Error (#3501/ SUBSCRIPTION_REQUIRED)".into(),
+                explanation_ru: "This is a license restriction on the Google account side, not a patcher or network bypass error.".into(),
+                action_hint_ru: "Check your subscription or sign in to another Google account. GitHub Issue is not required.".into(),
                 fix: None,
             });
         }
@@ -1203,9 +1201,9 @@ pub fn analyze(report: &Value) -> DoctorReport {
                 id: "account_verification_required".into(),
                 zone: Zone::GoogleAccount,
                 severity: Severity::Info,
-                title_ru: "Требуется верификация аккаунта Google (Verification Required)".into(),
-                explanation_ru: "Google запросил проверку безопасности аккаунта — сетевой обход не при чём.".into(),
-                action_hint_ru: "Пройдите верификацию аккаунта Google или используйте другой аккаунт. Создавать GitHub Issue не требуется.".into(),
+                title_ru: "Verification of your Google Account (Verification Required)".into(),
+                explanation_ru: "Google has asked for an account security check – it has nothing to do with network bypass.".into(),
+                action_hint_ru: "Go through Google account verification or use another account. You don't need to create GitHub Issue.".into(),
                 fix: None,
             });
         }
@@ -1214,9 +1212,9 @@ pub fn analyze(report: &Value) -> DoctorReport {
                 id: "account_ineligible".into(),
                 zone: Zone::GoogleAccount,
                 severity: Severity::Info,
-                title_ru: "Аккаунт Google не допущен к Gemini Code Assist (not eligible)".into(),
-                explanation_ru: "Google отклонил сам аккаунт на стороне сервера — это ограничение аккаунта, а не баг патчера.".into(),
-                action_hint_ru: "Попробуйте другой аккаунт Google (не привязанный к ограниченному региону).".into(),
+                title_ru: "Google account is not eligible for Gemini Code Assist (not eligible)".into(),
+                explanation_ru: "Google rejected the server-side account itself – this is an account restriction, not a patcher bug.".into(),
+                action_hint_ru: "Try a different Google account (not tied to a limited region).".into(),
                 fix: None,
             });
         }
@@ -1225,9 +1223,9 @@ pub fn analyze(report: &Value) -> DoctorReport {
                 id: "account_rate_limited".into(),
                 zone: Zone::GoogleAccount,
                 severity: Severity::Info,
-                title_ru: "Достигнут лимит запросов (квота) аккаунта Google".into(),
-                explanation_ru: "Исчерпана квота запросов модели для текущего аккаунта Google — это не ошибка обхода.".into(),
-                action_hint_ru: "Подождите сброса лимита или выберите другую модель.".into(),
+                title_ru: "Reached the limit of requests (quota) of the Google account".into(),
+                explanation_ru: "Exhausted the model query quota for your current Google account is not a bypass error.".into(),
+                action_hint_ru: "Wait for the limit reset or choose a different model.".into(),
                 fix: None,
             });
         }
@@ -1238,8 +1236,7 @@ pub fn analyze(report: &Value) -> DoctorReport {
     let mut latest_version = checks["update_status"]["latest_version"]
         .as_str()
         .map(ToOwned::to_owned);
-    let mut update_available =
-        checks["update_status"]["update_available"].as_bool() == Some(true);
+    let mut update_available = checks["update_status"]["update_available"].as_bool() == Some(true);
     if !update_available
         && update_check::is_newer_version(&bypass_version, env!("CARGO_PKG_VERSION"))
     {
@@ -1255,11 +1252,11 @@ pub fn analyze(report: &Value) -> DoctorReport {
             zone: Zone::UserEnvironment,
             severity: Severity::Warning,
             title_ru: format!(
-                "Используется устаревшая версия утилиты v{bypass_version} (доступна v{latest})"
+                "Uses an outdated version of the utility v{bypass_version} (available v{latest})"
             ),
-            explanation_ru: "Многие сбои прошлых версий (утечки hosts, несовместимость патчера, Linux systemd) уже исправлены в новом релизе.".into(),
+            explanation_ru: "Many failures of previous versions (hosts leaks, patcher incompatibility, Linux systemd) have already been fixed in the new release.".into(),
             action_hint_ru: format!(
-                "Скачайте v{latest} на {} и повторите пункт [1] перед отправкой отчёта.",
+                "Download v{latest} to {} and repeat [1] before submitting the report.",
                 update_check::RELEASES_PAGE_URL
             ),
             fix: None,
@@ -1267,10 +1264,7 @@ pub fn analyze(report: &Value) -> DoctorReport {
     }
 
     // 16. Fallback context from `last_attempt.first_error.reason`
-    if matches!(
-        last_attempt["outcome"].as_str(),
-        Some("failed" | "stopped")
-    ) {
+    if matches!(last_attempt["outcome"].as_str(), Some("failed" | "stopped")) {
         if let Some(reason) = last_attempt["first_error"]["reason"].as_str() {
             let has_critical = findings.iter().any(|f| f.severity == Severity::Critical);
             match reason {
@@ -1279,9 +1273,9 @@ pub fn analyze(report: &Value) -> DoctorReport {
                         id: "last_attempt_relay_no_agent_answer".into(),
                         zone: Zone::BypassBroken,
                         severity: Severity::Critical,
-                        title_ru: "Последняя настройка завершилась ошибкой relay_no_agent_answer".into(),
-                        explanation_ru: "Локальный DNS-релей запустился, но не смог вернуть A-ответ для доменов Antigravity (частая причина: сбой загрузки network.json под systemd или недоступные DoH-провайдеры).".into(),
-                        action_hint_ru: "Обновите утилиту до последней версии, проверьте network.json и повторите пункт [1].".into(),
+                        title_ru: "The last setup ended with a relay_no_agent_answererror.".into(),
+                        explanation_ru: "The local DNS relay started, but failed to return an A-response for Antigravity domains (often caused by the failure of the network.json boot under systemd or inaccessible DoH providers).".into(),
+                        action_hint_ru: "Update the utility to the latest version, check network.json and repeat [1].".into(),
                         fix: Some(FixAction::RefreshServiceRegistration),
                     });
                 }
@@ -1290,9 +1284,9 @@ pub fn analyze(report: &Value) -> DoctorReport {
                         id: "last_attempt_relay_not_ready".into(),
                         zone: Zone::BypassBroken,
                         severity: Severity::Critical,
-                        title_ru: "Последняя настройка завершилась таймаутом запуска службы (relay_not_ready)".into(),
-                        explanation_ru: "Фоновая DNS-служба не подтвердила готовность на порту здоровья за отведённое время.".into(),
-                        action_hint_ru: "Проверьте права запуска службы/фаервол и повторите пункт [1].".into(),
+                        title_ru: "The last setup ended with a service launch timeout (relay_not_ready).".into(),
+                        explanation_ru: "The background DNS service did not confirm readiness at the health port for the allotted time.".into(),
+                        action_hint_ru: "Check the service and firewall permissions and repeat [1].".into(),
                         fix: Some(FixAction::RefreshServiceRegistration),
                     });
                 }
@@ -1301,31 +1295,36 @@ pub fn analyze(report: &Value) -> DoctorReport {
                         id: "macos_app_management_blocked".into(),
                         zone: Zone::UserEnvironment,
                         severity: Severity::Critical,
-                        title_ru: "macOS заблокировала изменение Antigravity.app (App Management)".into(),
-                        explanation_ru: "Защита macOS «Управление приложениями» запретила терминалу изменять файлы внутри подписанного .app.".into(),
-                        action_hint_ru: "Откройте Системные настройки → Конфиденциальность и безопасность → Управление приложениями, разрешите ваш терминал, перезапустите его (⌘Q) и повторите пункт [1].".into(),
+                        title_ru: "macOS has blocked Antigravity.app (App Management)".into(),
+                        explanation_ru: "The protection of macOS ”Application Management” prevented the terminal from modifying files inside the signed .app.".into(),
+                        action_hint_ru: "Open System Settings → Privacy & Security → Application Management, allow your terminal, restart it ( ⌘Q) and repeat [1].".into(),
                         fix: None,
                     });
                 }
                 "doh_unreachable" if !has_critical => {
-                    push_unique(&mut findings, Finding {
-                        id: "last_attempt_doh_unreachable".into(),
-                        zone: Zone::UserEnvironment,
-                        severity: Severity::Critical,
-                        title_ru: "Последняя настройка не смогла связаться с DoH-провайдером".into(),
-                        explanation_ru: "DNS-провайдеры обхода не ответили во время настройки.".into(),
-                        action_hint_ru: "Проверьте доступ к интернету / другую сеть и повторите пункт [1].".into(),
-                        fix: None,
-                    });
+                    push_unique(
+                        &mut findings,
+                        Finding {
+                            id: "last_attempt_doh_unreachable".into(),
+                            zone: Zone::UserEnvironment,
+                            severity: Severity::Critical,
+                            title_ru: "The latest setup failed to contact the DoH provider".into(),
+                            explanation_ru:
+                                "DNS bypass providers did not respond during the setup.".into(),
+                            action_hint_ru: "Check Internet access/other network and repeat [1]."
+                                .into(),
+                            fix: None,
+                        },
+                    );
                 }
                 "hosts_access_denied" => {
                     push_unique(&mut findings, Finding {
                         id: "hosts_access_denied".into(),
                         zone: Zone::UserEnvironment,
                         severity: Severity::Critical,
-                        title_ru: "Нет доступа на запись в системный файл hosts".into(),
-                        explanation_ru: "Антивирус, атрибут «только чтение» или политика безопасности заблокировали изменение файла hosts.".into(),
-                        action_hint_ru: "Добавьте файл hosts в исключения антивируса / снимите защиту от записи и повторите пункт [1].".into(),
+                        title_ru: "No access to the hosts system file".into(),
+                        explanation_ru: "The antivirus, read-only attribute, or security policy blocked the change to the hosts file.".into(),
+                        action_hint_ru: "Add the hosts file to the antivirus exceptions/remove the write protection and repeat the [1]clause.".into(),
                         fix: None,
                     });
                 }
@@ -1349,26 +1348,33 @@ pub fn analyze(report: &Value) -> DoctorReport {
             zone: Zone::BypassBroken,
             severity: Severity::Critical,
             title_ru: format!(
-                "Нет связи с серверами Antigravity: {}",
+                "Antigravity servers unreachable: {}",
                 failed_agent_hosts.join(", ")
             ),
-            explanation_ru: "Транспортная проверка до серверов Antigravity завершилась ошибкой при включённом обходе.".into(),
-            action_hint_ru: "Переключите активный релей через Auto-Doctor (--fix) или повторите пункт [1] для переподбора маршрута.".into(),
+            explanation_ru: "Transport check to the Antigravity servers ended with an error when the workaround was turned on.".into(),
+            action_hint_ru: "Switch the active relay via Auto-Doctor (--fix) or repeat [1] to reselect the route.".into(),
             fix: Some(fix),
         });
     }
 
     // If bypass is completely turned off and no issues exist, inform clearly.
     if !bypass_active && findings.is_empty() {
-        push_unique(&mut findings, Finding {
-            id: "bypass_not_enabled".into(),
-            zone: Zone::UserEnvironment,
-            severity: Severity::Info,
-            title_ru: "Обход сейчас выключен".into(),
-            explanation_ru: "Фоновая служба не установлена и системные правила обхода не активны.".into(),
-            action_hint_ru: "Выберите пункт [1] «Включить обход» (или команду `unlock`), чтобы включить обход.".into(),
-            fix: None,
-        });
+        push_unique(
+            &mut findings,
+            Finding {
+                id: "bypass_not_enabled".into(),
+                zone: Zone::UserEnvironment,
+                severity: Severity::Info,
+                title_ru: "The bypass is now off.".into(),
+                explanation_ru:
+                    "Background service is not installed and system bypass rules are not active."
+                        .into(),
+                action_hint_ru:
+                    "Select the [1] ”Enable bypass” (or the `unlock`command) to enable the bypass."
+                        .into(),
+                fix: None,
+            },
+        );
     }
 
     findings.sort_by(|a, b| {
@@ -1415,12 +1421,12 @@ pub fn render_report(report: &DoctorReport) {
     };
 
     let verdict_text = match report.primary_zone {
-        None => "Проблем обхода не обнаружено".to_owned(),
+        None => "No circumvention problems found.".to_owned(),
         Some(Zone::GoogleAccount) if report.healthy => {
-            format!("Обход исправен — {}", Zone::GoogleAccount.label_ru())
+            format!("Bypass serviceable - {}", Zone::GoogleAccount.label_ru())
         }
         Some(zone) if report.healthy => zone.label_ru().to_owned(),
-        Some(zone) => format!("Вердикт: {}", zone.label_ru()),
+        Some(zone) => format!("Verdict: {}", zone.label_ru()),
     };
 
     println!("\n{}", style::rule());
@@ -1432,7 +1438,7 @@ pub fn render_report(report: &DoctorReport) {
 
     if report.findings.is_empty() {
         println!(
-            "  {} Основные проверки службы, hosts, прокси и файлов пройдены.",
+            "  {} Basic Service, Hosts, Proxies and Files Checks Completed",
             mark(Tone::Ok)
         );
         return;
@@ -1449,21 +1455,21 @@ pub fn render_report(report: &DoctorReport) {
         );
         println!(
             "     {} {} {}",
-            paint(Tone::Muted, "Зона:"),
+            paint(Tone::Muted, "Zone:"),
             finding.zone.label_ru(),
             paint(Tone::Muted, &format!("({})", finding.id))
         );
         println!("     {}", finding.explanation_ru);
         println!(
             "     {} {}",
-            paint(Tone::Accent, "Что сделать:"),
+            paint(Tone::Accent, "What to do:"),
             finding.action_hint_ru
         );
         if let Some(fix) = &finding.fix {
             let tag = if fix.is_mutating() {
-                "Доступен безопасный авторемонт:"
+                "Safe auto repairs are available:"
             } else {
-                "Инструкция:"
+                "Instruction:"
             };
             println!("     {} {}", paint(Tone::Ok, tag), fix.preview_ru());
         }
@@ -1474,20 +1480,20 @@ fn user_friendly_finding_title(finding: &Finding) -> String {
     match finding.id.as_str() {
         "tun_vpn_fake_ip" => {
             if let Some(target) = finding.title_ru.split_once(": ").map(|(_, tail)| tail) {
-                if target == "интерфейс/маршрут VPN" {
-                    "Активен VPN в режиме TUN — он перехватывает DNS".to_owned()
+                if target == "VPN interface or route" {
+                    "VPN is active in TUN mode – it intercepts DNS".to_owned()
                 } else {
-                    format!("Активен VPN в режиме TUN — перехватывает DNS ({target})")
+                    format!("Active VPN in TUN mode – intercepts DNS ({target})")
                 }
             } else {
-                "Активен VPN в режиме TUN — он перехватывает DNS".to_owned()
+                "VPN is active in TUN mode – it intercepts DNS".to_owned()
             }
         }
-        "service_not_healthy" if finding.title_ru.contains("(статус: ") => {
-            "Фоновая служба обхода не отвечает".to_owned()
+        "service_not_healthy" if finding.title_ru.contains("(status): ") => {
+            "Background bypass service not responding".to_owned()
         }
         "service_not_healthy" if finding.title_ru.contains("WFP") => {
-            "Фоновая служба запущена, но локальный DNS заблокирован фаерволом или VPN".to_owned()
+            "Background service running, but local DNS blocked by firewall or VPN".to_owned()
         }
         _ => finding.title_ru.clone(),
     }
@@ -1496,7 +1502,7 @@ fn user_friendly_finding_title(finding: &Finding) -> String {
 fn user_friendly_finding_hint(finding: &Finding) -> &str {
     match finding.id.as_str() {
         "tun_vpn_fake_ip" => {
-            "Если VPN зарубежный — достаточно патча файлов (пункт [2]). Иначе временно отключите VPN и повторите пункт [1]."
+            "If the VPN is foreign, a file patch is enough ( [2]). Otherwise, temporarily disable the VPN and repeat the [1]option."
         }
         _ => &finding.action_hint_ru,
     }
@@ -1505,18 +1511,18 @@ fn user_friendly_finding_hint(finding: &Finding) -> &str {
 fn format_compact_lines(report: &DoctorReport, show_codes: bool) -> Vec<String> {
     let mut lines = Vec::new();
     let heading = if show_codes {
-        "ИТОГ AUTO-DOCTOR"
+        "Auto-Doctor Results"
     } else if report.findings.is_empty() {
-        "ИТОГ ПРОВЕРКИ"
+        "Results of verification"
     } else {
-        "Рекомендации"
+        "Recommendations"
     };
     lines.push(format!("  {}", style::bold(&paint(Tone::Accent, heading))));
     if report.findings.is_empty() {
         let healthy_line = if show_codes {
-            "Критических проблем обхода не обнаружено."
+            "No critical circumvention problems have been identified."
         } else {
-            "Проблем не найдено."
+            "No problem found."
         };
         lines.push(format!("  {} {healthy_line}", mark(Tone::Ok)));
         return lines;
@@ -1532,7 +1538,7 @@ fn format_compact_lines(report: &DoctorReport, show_codes: bool) -> Vec<String> 
             ));
             lines.push(format!(
                 "    {} {}",
-                paint(Tone::Accent, "Совет:"),
+                paint(Tone::Accent, "Recommendation:"),
                 finding.action_hint_ru
             ));
         } else {
@@ -1543,7 +1549,7 @@ fn format_compact_lines(report: &DoctorReport, show_codes: bool) -> Vec<String> 
             ));
             lines.push(format!(
                 "    {} {}",
-                paint(Tone::Accent, "Совет:"),
+                paint(Tone::Accent, "Recommendation:"),
                 user_friendly_finding_hint(finding)
             ));
         }
@@ -1551,9 +1557,9 @@ fn format_compact_lines(report: &DoctorReport, show_codes: bool) -> Vec<String> 
     if report.findings.len() > 4 {
         let more = report.findings.len() - 4;
         let suffix = if show_codes {
-            format!("… и ещё {more} замечаний (подробнее: команда `doctor`).")
+            format!("... and more {more} remarks (more details: `doctor`command).")
         } else {
-            format!("… и ещё {more} замечаний (подробнее: пункт [7] или команда `doctor`).")
+            format!("... and more {more} comments (for more details: [7] or `doctor`command).")
         };
         lines.push(format!("  {}", paint(Tone::Muted, &suffix)));
     }
@@ -1584,7 +1590,7 @@ pub fn print_issue_summary_header(report: &DoctorReport) {
         "\n  {}",
         style::bold(&paint(
             Tone::Accent,
-            "Краткая сводка для вставки в GitHub Issue Form:"
+            "Brief summary for insertion in GitHub Issue Form:"
         ))
     );
     for line in report.issue_summary_header() {
@@ -1599,10 +1605,10 @@ fn prune_self_binaries_at(
     let original = match fs::read(settings_path) {
         Ok(bytes) => bytes,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok((0, None)),
-        Err(err) => return Err(format!("Чтение {}: {err}", settings_path.display())),
+        Err(err) => return Err(format!("Reading {}: {err}", settings_path.display())),
     };
-    let paths: Vec<PathBuf> =
-        serde_json::from_slice(&original).map_err(|e| format!("Разбор manual-installations.json: {e}"))?;
+    let paths: Vec<PathBuf> = serde_json::from_slice(&original)
+        .map_err(|e| format!("Analysis of manual-installations.json: {e}"))?;
     let before = paths.len();
     let kept: Vec<PathBuf> = paths
         .into_iter()
@@ -1632,7 +1638,7 @@ fn clean_google_ips_from_hosts_at(
     let original = match fs::read(hosts_path) {
         Ok(bytes) => bytes,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok((false, None)),
-        Err(err) => return Err(format!("Чтение {}: {err}", hosts_path.display())),
+        Err(err) => return Err(format!("Reading {}: {err}", hosts_path.display())),
     };
     fs::create_dir_all(backup_dir).map_err(|e| e.to_string())?;
     let ts = net::route_health::now_ms();
@@ -1645,10 +1651,11 @@ fn clean_google_ips_from_hosts_at(
 
 fn format_port53_guidance(owners: &[String], foreign_127_65_71_1: bool) -> Vec<String> {
     let listen_ip = net::relay::listen_ipv4();
-    let mut live_owners = system::process::udp_port_owners_detailed(listen_ip, net::relay::LISTEN_PORT)
-        .into_iter()
-        .filter(|owner| !owner.is_our_service)
-        .collect::<Vec<_>>();
+    let mut live_owners =
+        system::process::udp_port_owners_detailed(listen_ip, net::relay::LISTEN_PORT)
+            .into_iter()
+            .filter(|owner| !owner.is_our_service)
+            .collect::<Vec<_>>();
     for extra in system::process::foreign_ag_dns_processes() {
         if !live_owners.iter().any(|owner| owner.pid == extra.pid) {
             live_owners.push(extra);
@@ -1658,45 +1665,42 @@ fn format_port53_guidance(owners: &[String], foreign_127_65_71_1: bool) -> Vec<S
     let mut lines = Vec::new();
     if live_owners.is_empty() {
         if !owners.is_empty() {
-            lines.push(format!("Зафиксированы владельцы порта 53: {}", owners.join(", ")));
+            lines.push(format!("Owners of port 53: {}", owners.join(", ")));
         }
         if foreign_127_65_71_1 {
             lines.push(
-                "Обнаружен ответ из 127.65.71.0/24 — это сторонний DNS-обход на порту 53.".into(),
+                "A response from 127.65.71.0/24 is a third-party DNS bypass on port 53.".into(),
             );
         }
         #[cfg(windows)]
         lines.push(
-            "Команда проверки в PowerShell (Администратор): Get-NetUDPEndpoint -LocalPort 53 | Select-Object LocalAddress,OwningProcess".into(),
+            "PowerShell (Administrator): Get-NetUDPEndpoint -LocalPort 53 | Select-Object LocalAddress,OwningProcess".into(),
         );
         #[cfg(not(windows))]
-        lines.push("Команда проверки: sudo lsof -nP -iUDP:53".into());
+        lines.push("Test team: sudo lsof -nP -iUDP:53".into());
         return lines;
     }
 
     for owner in &live_owners {
-        lines.push(format!("Процесс: {}", owner.ui_label()));
+        lines.push(format!("Process: {}", owner.ui_label()));
         if owner
             .windows_services
             .iter()
             .any(|s| s.eq_ignore_ascii_case("SharedAccess"))
         {
-            lines.push("Команда остановки службы (PowerShell Администратор): Stop-Service SharedAccess".into());
+            lines.push("PowerShell Administrator: Stop-Service SharedAccess".into());
         } else {
             #[cfg(windows)]
             lines.push(format!(
-                "Команда остановки вручную (PowerShell Администратор): Stop-Process -Id {} -Force",
+                "PowerShell Administrator: Stop-Process -Id {} -Force",
                 owner.pid
             ));
             #[cfg(not(windows))]
-            lines.push(format!(
-                "Команда остановки вручную: sudo kill {}",
-                owner.pid
-            ));
+            lines.push(format!("Manual stop command: sudo kills {}", owner.pid));
         }
     }
     lines.push(
-        "Auto-Doctor не завершает сторонние процессы автоматически. После остановки выполните пункт [1].".into(),
+        "Auto-Doctor does not automatically terminate third-party processes. After stopping, run [1].".into(),
     );
     lines
 }
@@ -1710,15 +1714,16 @@ pub fn apply_fix(action: &FixAction) -> Result<FixOutcome, String> {
             let settings = dir.join("manual-installations.json");
             let (removed, backup_path) = prune_self_binaries_at(&settings, &dir)?;
             let summary = if removed > 0 {
-                format!("Удалено ошибочных ссылок на саму утилиту: {removed}")
+                format!("Removed erroneous links to the utility itself: {removed}")
             } else {
-                "Ошибочных ссылок на саму утилиту в manual-installations.json уже нет".into()
+                "There are no erroneous links to the utility itself in manual-installations.json ."
+                    .into()
             };
             Ok(FixOutcome {
                 action: action.clone(),
                 applied: removed > 0,
                 summary_ru: summary,
-                details: vec![format!("Файл: {}", system::env::display_path(&settings))],
+                details: vec![format!("File: {}", system::env::display_path(&settings))],
                 backup_path,
             })
         }
@@ -1726,7 +1731,7 @@ pub fn apply_fix(action: &FixAction) -> Result<FixOutcome, String> {
             #[cfg(unix)]
             if !system::privilege::is_admin() {
                 return Err(
-                    "Для восстановления владельца root-каталога журналов требуются права администратора (запустите с sudo)."
+                    "To restore the owner of the root directory of journals, administrator rights are required (start with sudo)."
                         .into(),
                 );
             }
@@ -1745,7 +1750,7 @@ pub fn apply_fix(action: &FixAction) -> Result<FixOutcome, String> {
                 action: action.clone(),
                 applied: true,
                 summary_ru: format!(
-                    "Права каталога {} проверены/восстановлены (файлов обработано: {repaired_files})",
+                    "Verified or restored permissions for {} (files processed: {repaired_files})",
                     system::env::display_path(&dir)
                 ),
                 details: Vec::new(),
@@ -1755,12 +1760,12 @@ pub fn apply_fix(action: &FixAction) -> Result<FixOutcome, String> {
         FixAction::RefreshServiceRegistration => {
             if !system::privilege::is_admin() {
                 return Err(
-                    "Для обновления фоновой службы и правил DNS требуются права администратора (или sudo).".into(),
+                    "Updating the background service and DNS rules requires administrator (or sudo) rights.".into(),
                 );
             }
             let setup = net::apply_dns_rules(&mut |event| {
                 let msg = match event {
-                    net::SetupProgress::Stage(stage) => format!("этап {stage:?}"),
+                    net::SetupProgress::Stage(stage) => format!("phase {stage:?}"),
                     net::SetupProgress::Working(m) | net::SetupProgress::Detail(m) => m.to_owned(),
                 };
                 net::relay::log_event(&format!("Auto-Doctor service refresh: {msg}"));
@@ -1768,7 +1773,7 @@ pub fn apply_fix(action: &FixAction) -> Result<FixOutcome, String> {
             Ok(FixOutcome {
                 action: action.clone(),
                 applied: true,
-                summary_ru: "Фоновая DNS-служба и системные правила успешно обновлены".into(),
+                summary_ru: "Background DNS Service and System Rules Successfully Updated".into(),
                 details: vec![setup.message],
                 backup_path: None,
             })
@@ -1776,7 +1781,8 @@ pub fn apply_fix(action: &FixAction) -> Result<FixOutcome, String> {
         FixAction::CleanGoogleIpsFromHosts => {
             if !system::privilege::is_admin() {
                 return Err(
-                    "Для очистки системного файла hosts требуются права администратора (или sudo).".into(),
+                    "To clean the hosts system file, administrator rights (or sudo) are required."
+                        .into(),
                 );
             }
             let owned = net::hosts::owned_entries()?;
@@ -1787,7 +1793,9 @@ pub fn apply_fix(action: &FixAction) -> Result<FixOutcome, String> {
                 return Ok(FixOutcome {
                     action: action.clone(),
                     applied: false,
-                    summary_ru: "Прямых IP Google в управляемом блоке hosts уже нет".into(),
+                    summary_ru:
+                        "Google’s direct IP in the hosts managed block is no longer available."
+                            .into(),
                     details: Vec::new(),
                     backup_path: None,
                 });
@@ -1802,8 +1810,8 @@ pub fn apply_fix(action: &FixAction) -> Result<FixOutcome, String> {
             Ok(FixOutcome {
                 action: action.clone(),
                 applied: changed,
-                summary_ru: "Управляемый блок hosts с прямыми IP Google очищен; выполните пункт [1] для записи свежих EU-адресов".into(),
-                details: vec![format!("Файл: {}", system::env::display_path(&hosts_path))],
+                summary_ru: "Managed hosts block with direct Google IP cleared; run [1] to record fresh EU addresses".into(),
+                details: vec![format!("File: {}", system::env::display_path(&hosts_path))],
                 backup_path,
             })
         }
@@ -1813,7 +1821,7 @@ pub fn apply_fix(action: &FixAction) -> Result<FixOutcome, String> {
                 return Ok(FixOutcome {
                     action: action.clone(),
                     applied: false,
-                    summary_ru: "Неработающих локальных прокси сейчас не обнаружено".into(),
+                    summary_ru: "Non-functioning local proxies have not yet been found.".into(),
                     details: Vec::new(),
                     backup_path: None,
                 });
@@ -1822,12 +1830,9 @@ pub fn apply_fix(action: &FixAction) -> Result<FixOutcome, String> {
             let mut details = result.cleaned.clone();
             details.extend(result.skipped.clone());
             let summary = if result.cleaned.is_empty() {
-                "Постоянные настройки не изменены (прокси задан только в текущей оболочке — см. детали)".into()
+                "Permanent settings are unchanged (the proxy is set only in the current shell – see details)".into()
             } else {
-                format!(
-                    "Очищено неработающих настроек прокси: {}",
-                    result.cleaned.len()
-                )
+                format!("Cleared broken proxy settings: {}", result.cleaned.len())
             };
             Ok(FixOutcome {
                 action: action.clone(),
@@ -1840,12 +1845,12 @@ pub fn apply_fix(action: &FixAction) -> Result<FixOutcome, String> {
         FixAction::DisableDeadForeignNrpt { .. } => {
             if !system::privilege::is_admin() {
                 return Err(
-                    "Для временного отключения нерабочих сторонних правил NRPT требуются права администратора.".into(),
+                    "To temporarily disable non-working third-party NRPT rules, administrator rights are required.".into(),
                 );
             }
             let disabled = net::nrpt::backup_and_disable_dead_foreign_nrpt()?;
-            let backup_path = net::nrpt::has_foreign_nrpt_backup()
-                .then(net::nrpt::foreign_nrpt_backup_path);
+            let backup_path =
+                net::nrpt::has_foreign_nrpt_backup().then(net::nrpt::foreign_nrpt_backup_path);
             let details: Vec<String> = disabled
                 .iter()
                 .map(|r| {
@@ -1854,14 +1859,18 @@ pub fn apply_fix(action: &FixAction) -> Result<FixOutcome, String> {
                     } else {
                         r.display_name.as_str()
                     };
-                    format!("{label}: {} -> {}", r.namespaces.join(", "), r.nameservers.join(", "))
+                    format!(
+                        "{label}: {} -> {}",
+                        r.namespaces.join(", "),
+                        r.nameservers.join(", ")
+                    )
                 })
                 .collect();
             let summary = if disabled.is_empty() {
-                "Нерабочих сторонних правил NRPT больше не обнаружено".into()
+                "Non-working third-party NRPT rules no longer found".into()
             } else {
                 format!(
-                    "Временно отключено нерабочих сторонних правил NRPT: {} (восстановятся при откате [6])",
+                    "Temporarily disabled non-working third-party NRPT rules: {} (restored when [6]rollback)",
                     disabled.len()
                 )
             };
@@ -1876,7 +1885,7 @@ pub fn apply_fix(action: &FixAction) -> Result<FixOutcome, String> {
         FixAction::RotateActiveRelay => {
             if !system::privilege::is_admin() {
                 return Err(
-                    "Для переключения активных релеев и обновления hosts требуются права администратора (или sudo).".into(),
+                    "To switch active relays and update hosts, administrator (or sudo) rights are required.".into(),
                 );
             }
             let report = net::relay::rotate_active_relay()?;
@@ -1886,13 +1895,13 @@ pub fn apply_fix(action: &FixAction) -> Result<FixOutcome, String> {
                 .map(|r| format!("{}: {} -> {}", r.host, r.previous, r.current))
                 .collect();
             for (host, ip) in &report.unchanged {
-                details.push(format!("{host}: без изменений ({ip})"));
+                details.push(format!("{host}: unchanged ({ip})"));
             }
             let summary = if report.rotated.is_empty() {
-                "Других рабочих кандидатов релея не найдено; выполните пункт [1] для полного переподбора".into()
+                "No other working relay candidates found; follow [1] for full reselection".into()
             } else {
                 format!(
-                    "Переключены активные релеи для {} доменов Antigravity",
+                    "Switched active relays for {} domains Antigravity",
                     report.rotated.len()
                 )
             };
@@ -1912,7 +1921,7 @@ pub fn apply_fix(action: &FixAction) -> Result<FixOutcome, String> {
             Ok(FixOutcome {
                 action: action.clone(),
                 applied: false,
-                summary_ru: "Подготовлена ручная инструкция по освобождению UDP-порта 53 (процессы не изменялись)".into(),
+                summary_ru: "Manual instructions for releasing UDP port 53 have been prepared (processes unchanged)".into(),
                 details,
                 backup_path: None,
             })
@@ -1926,7 +1935,7 @@ pub fn run_explicit_fixes(report: &DoctorReport) -> bool {
     let mut actions = report.mutating_fixes();
     actions.extend(report.guided_fixes());
     if actions.is_empty() {
-        println!("  {} Автоисправлений не требуется.", mark(Tone::Ok));
+        println!("  {} Autocorrects are not required.", mark(Tone::Ok));
         return true;
     }
 
@@ -1935,21 +1944,25 @@ pub fn run_explicit_fixes(report: &DoctorReport) -> bool {
         println!("\n  {} {}", mark(Tone::Accent), action.preview_ru());
         match apply_fix(action) {
             Ok(outcome) => {
-                let tone = if outcome.applied { Tone::Ok } else { Tone::Warn };
+                let tone = if outcome.applied {
+                    Tone::Ok
+                } else {
+                    Tone::Warn
+                };
                 println!("    {} {}", mark(tone), outcome.summary_ru);
                 for line in &outcome.details {
                     println!("      {} {line}", style::BULLET);
                 }
                 if let Some(backup) = &outcome.backup_path {
                     println!(
-                        "      {} Резервная копия: {}",
-                        paint(Tone::Muted, "Бэкап:"),
+                        "      {} Backup: {}",
+                        paint(Tone::Muted, "Backup:"),
                         system::env::display_path(backup)
                     );
                 }
             }
             Err(error) => {
-                eprintln!("    {} Не удалось выполнить: {error}", mark(Tone::Error));
+                eprintln!("    {} Failed to Execute: {error}", mark(Tone::Error));
                 all_ok = false;
             }
         }
@@ -2081,12 +2094,20 @@ mod tests {
 
         let report = analyze(&raw);
         assert!(!report.healthy);
-        let proxy = report.findings.iter().find(|f| f.id == "dead_local_proxy").unwrap();
+        let proxy = report
+            .findings
+            .iter()
+            .find(|f| f.id == "dead_local_proxy")
+            .unwrap();
         assert_eq!(proxy.zone, Zone::UserEnvironment);
         assert_eq!(proxy.severity, Severity::Critical);
         assert_eq!(proxy.fix, Some(FixAction::CleanDeadLocalProxies));
 
-        let svc = report.findings.iter().find(|f| f.id == "service_not_healthy").unwrap();
+        let svc = report
+            .findings
+            .iter()
+            .find(|f| f.id == "service_not_healthy")
+            .unwrap();
         assert_eq!(svc.zone, Zone::BypassBroken);
         assert_eq!(svc.fix, Some(FixAction::RefreshServiceRegistration));
     }
@@ -2130,14 +2151,17 @@ mod tests {
     #[test]
     fn fixture_04_issue_80_unsupported_extension_js() {
         let mut raw = healthy_baseline();
-        raw["checks"]["installations"]["installations"][0]["targets"].as_array_mut().unwrap().push(json!({
-            "component": "IdeMainJs",
-            "patch_state": "Unknown",
-            "file_name": "extension.js",
-            "reason": "no_pattern_match",
-            "has_reset_tier_anchor": false,
-            "has_google_internal_anchor": false
-        }));
+        raw["checks"]["installations"]["installations"][0]["targets"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({
+                "component": "IdeMainJs",
+                "patch_state": "Unknown",
+                "file_name": "extension.js",
+                "reason": "no_pattern_match",
+                "has_reset_tier_anchor": false,
+                "has_google_internal_anchor": false
+            }));
 
         let report = analyze(&raw);
         assert!(!report.healthy);
@@ -2183,8 +2207,10 @@ mod tests {
             {"host": "aicode.googleapis.com", "ip": "31.31.207.68"},
             {"host": "cloudaicompanion.googleapis.com", "ip": "31.31.207.68"}
         ]);
-        raw["checks"]["connection:daily-cloudcode-pa.googleapis.com"]["resolved"] = json!(["31.31.207.68"]);
-        raw["checks"]["connection:daily-cloudcode-pa.googleapis.com"]["connected"] = json!("31.31.207.68:443");
+        raw["checks"]["connection:daily-cloudcode-pa.googleapis.com"]["resolved"] =
+            json!(["31.31.207.68"]);
+        raw["checks"]["connection:daily-cloudcode-pa.googleapis.com"]["connected"] =
+            json!("31.31.207.68:443");
         raw["checks"]["model_observation"]["state"] = json!("region_blocked");
 
         let report = analyze(&raw);
@@ -2222,18 +2248,22 @@ mod tests {
     #[test]
     fn fixture_07_issue_88_self_binary_in_manual_paths() {
         let mut raw = healthy_baseline();
-        raw["checks"]["manual_paths"] = json!({"status": "ok", "count": 1, "self_binary_saved": true});
-        raw["checks"]["installations"]["installations"].as_array_mut().unwrap().push(json!({
-            "installation": 2,
-            "discovery_source": "manual",
-            "versions": [],
-            "targets": [{
-                "component": "LanguageServer",
-                "patch_state": "Unknown",
-                "file_name": "antigravity-bypass-windows.exe",
-                "reason": "profile_mismatch"
-            }]
-        }));
+        raw["checks"]["manual_paths"] =
+            json!({"status": "ok", "count": 1, "self_binary_saved": true});
+        raw["checks"]["installations"]["installations"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({
+                "installation": 2,
+                "discovery_source": "manual",
+                "versions": [],
+                "targets": [{
+                    "component": "LanguageServer",
+                    "patch_state": "Unknown",
+                    "file_name": "antigravity-bypass-windows.exe",
+                    "reason": "profile_mismatch"
+                }]
+            }));
         raw["last_attempt"] = json!({
             "status": "ok",
             "operation": "unlock",
@@ -2276,12 +2306,20 @@ mod tests {
 
         let report = analyze(&raw);
         assert!(!report.healthy);
-        let proxy = report.findings.iter().find(|f| f.id == "dead_local_proxy").unwrap();
+        let proxy = report
+            .findings
+            .iter()
+            .find(|f| f.id == "dead_local_proxy")
+            .unwrap();
         assert_eq!(proxy.zone, Zone::UserEnvironment);
         assert!(proxy.title_ru.contains("8585"));
         assert_eq!(proxy.fix, Some(FixAction::CleanDeadLocalProxies));
 
-        let svc = report.findings.iter().find(|f| f.id == "service_not_healthy").unwrap();
+        let svc = report
+            .findings
+            .iter()
+            .find(|f| f.id == "service_not_healthy")
+            .unwrap();
         assert_eq!(svc.zone, Zone::BypassBroken);
         assert_eq!(svc.fix, Some(FixAction::RefreshServiceRegistration));
     }
@@ -2296,16 +2334,24 @@ mod tests {
         raw["checks"]["service"]["foreign_dns_on_port_53"] = json!(true);
         raw["checks"]["service"]["foreign_127_65_71_1_detected"] = json!(true);
         raw["checks"]["service"]["foreign_ag_dns_detected"] = json!(true);
-        raw["checks"]["service"]["port_53_owners"] = json!(["ag_dns.exe [foreign:user_profile] (PID 4242)"]);
+        raw["checks"]["service"]["port_53_owners"] =
+            json!(["ag_dns.exe [foreign:user_profile] (PID 4242)"]);
 
         let report = analyze(&raw);
         assert!(!report.healthy);
         assert_eq!(report.primary_zone, Some(Zone::UserEnvironment));
-        let f = report.findings.iter().find(|f| f.id == "port_53_conflict").unwrap();
+        let f = report
+            .findings
+            .iter()
+            .find(|f| f.id == "port_53_conflict")
+            .unwrap();
         assert_eq!(f.zone, Zone::UserEnvironment);
         assert_eq!(f.severity, Severity::Critical);
         let fix = f.fix.as_ref().unwrap();
-        assert!(!fix.is_mutating(), "port 53 conflict must NEVER blindly kill foreign processes");
+        assert!(
+            !fix.is_mutating(),
+            "port 53 conflict must NEVER blindly kill foreign processes"
+        );
         assert!(matches!(
             fix,
             FixAction::GuideForeignPort53 {
@@ -2362,8 +2408,10 @@ mod tests {
             {"host": "aicode.googleapis.com", "ip": "45.131.64.204"},
             {"host": "cloudaicompanion.googleapis.com", "ip": "45.131.64.204"}
         ]);
-        raw["checks"]["connection:cloudcode-pa.googleapis.com"]["resolved"] = json!(["172.217.116.4"]);
-        raw["checks"]["connection:cloudcode-pa.googleapis.com"]["connected"] = json!("172.217.116.4:443");
+        raw["checks"]["connection:cloudcode-pa.googleapis.com"]["resolved"] =
+            json!(["172.217.116.4"]);
+        raw["checks"]["connection:cloudcode-pa.googleapis.com"]["connected"] =
+            json!("172.217.116.4:443");
         raw["checks"]["connection:cloudcode-pa.googleapis.com"]["looks_like_google"] = json!(true);
 
         let report = analyze(&raw);
@@ -2454,16 +2502,18 @@ mod tests {
         assert_eq!(removed, 1);
         let backup = backup.unwrap();
         assert_eq!(fs::read(&backup).unwrap(), original);
-        let remaining: Vec<PathBuf> = serde_json::from_slice(&fs::read(&settings).unwrap()).unwrap();
+        let remaining: Vec<PathBuf> =
+            serde_json::from_slice(&fs::read(&settings).unwrap()).unwrap();
         assert_eq!(remaining, vec![real_ide]);
 
         let hosts_file = dir.path().join("hosts");
         let hosts_content = b"# BEGIN ANTIGRAVITY-BYPASS-RUSSIA\n172.217.116.4 cloudcode-pa.googleapis.com\n# END ANTIGRAVITY-BYPASS-RUSSIA\n127.0.0.1 localhost\n";
         fs::write(&hosts_file, hosts_content).unwrap();
-        let (changed, hosts_backup) = clean_google_ips_from_hosts_at(&hosts_file, dir.path(), || {
-            fs::write(&hosts_file, b"127.0.0.1 localhost\n").map_err(|e| e.to_string())
-        })
-        .unwrap();
+        let (changed, hosts_backup) =
+            clean_google_ips_from_hosts_at(&hosts_file, dir.path(), || {
+                fs::write(&hosts_file, b"127.0.0.1 localhost\n").map_err(|e| e.to_string())
+            })
+            .unwrap();
         assert!(changed);
         assert_eq!(fs::read(hosts_backup.unwrap()).unwrap(), hosts_content);
         assert_eq!(fs::read(&hosts_file).unwrap(), b"127.0.0.1 localhost\n");
@@ -2516,18 +2566,16 @@ mod tests {
         raw_240["checks"]["connection:daily-cloudcode-pa.googleapis.com"]["connected"] =
             json!("240.1.1.1:443");
         let report_240 = analyze(&raw_240);
-        assert!(report_240
-            .findings
-            .iter()
-            .any(|f| f.id == "tun_vpn_fake_ip"
-                && f.title_ru.contains("daily-cloudcode-pa.googleapis.com")));
+        assert!(report_240.findings.iter().any(|f| f.id == "tun_vpn_fake_ip"
+            && f.title_ru.contains("daily-cloudcode-pa.googleapis.com")));
     }
 
     #[test]
     fn fixture_15_agent_transport_failure_on_running_service_offers_relay_rotation() {
         let mut raw = healthy_baseline();
         raw["checks"]["connection:daily-cloudcode-pa.googleapis.com"]["status"] = json!("failed");
-        raw["checks"]["connection:daily-cloudcode-pa.googleapis.com"]["error_stage"] = json!("tls_or_certificate");
+        raw["checks"]["connection:daily-cloudcode-pa.googleapis.com"]["error_stage"] =
+            json!("tls_or_certificate");
 
         let report = analyze(&raw);
         assert!(!report.healthy);
@@ -2571,7 +2619,10 @@ mod tests {
                 {"namespace": "gemini.google.com", "servers": [foreign_ip]}
             ]);
             let report = analyze(&raw);
-            assert!(!report.healthy, "expected foreign loopback {foreign_ip} to fail");
+            assert!(
+                !report.healthy,
+                "expected foreign loopback {foreign_ip} to fail"
+            );
             let f = report
                 .findings
                 .iter()
@@ -2674,12 +2725,18 @@ mod tests {
         let healthy = analyze(&healthy_baseline());
         let user_healthy = format_compact_lines(&healthy, false).join("\n");
         let report_healthy = format_compact_lines(&healthy, true).join("\n");
-        assert!(user_healthy.contains("ИТОГ ПРОВЕРКИ"), "{user_healthy}");
-        assert!(user_healthy.contains("Проблем не найдено."), "{user_healthy}");
-        assert!(!user_healthy.contains("AUTO-DOCTOR"), "{user_healthy}");
-        assert!(report_healthy.contains("ИТОГ AUTO-DOCTOR"), "{report_healthy}");
         assert!(
-            report_healthy.contains("Критических проблем обхода не обнаружено."),
+            user_healthy.contains("Results of verification"),
+            "{user_healthy}"
+        );
+        assert!(user_healthy.contains("No problem found."), "{user_healthy}");
+        assert!(!user_healthy.contains("AUTO-DOCTOR"), "{user_healthy}");
+        assert!(
+            report_healthy.contains("Auto-Doctor Results"),
+            "{report_healthy}"
+        );
+        assert!(
+            report_healthy.contains("No critical circumvention problems have been identified."),
             "{report_healthy}"
         );
 
@@ -2693,16 +2750,13 @@ mod tests {
         let user_out = format_compact_lines(&report, false).join("\n");
         let report_out = format_compact_lines(&report, true).join("\n");
 
-        assert!(user_out.contains("Рекомендации"), "{user_out}");
+        assert!(user_out.contains("Recommendations"), "{user_out}");
         assert!(!user_out.contains("[tun_vpn_fake_ip]"), "{user_out}");
         assert!(!user_out.contains("198.18.x.x"), "{user_out}");
         assert!(!user_out.contains("240.x.x.x"), "{user_out}");
-        assert!(
-            user_out.contains("Активен VPN в режиме TUN"),
-            "{user_out}"
-        );
+        assert!(user_out.contains("VPN is active in TUN mode"), "{user_out}");
 
-        assert!(report_out.contains("ИТОГ AUTO-DOCTOR"), "{report_out}");
+        assert!(report_out.contains("Auto-Doctor Results"), "{report_out}");
         assert!(report_out.contains("[tun_vpn_fake_ip]"), "{report_out}");
         assert!(report_out.contains("240.x.x.x"), "{report_out}");
     }

@@ -144,7 +144,7 @@ pub fn ensure_admin() {
             .collect();
         let verb: Vec<u16> = OsStr::new("runas").encode_wide().chain(Some(0)).collect();
         let origin_args = super::user_context::elevation_arguments().unwrap_or_else(|error| {
-            eprintln!("Не удалось сохранить профиль пользователя: {error}");
+            eprintln!("Unable to save user profile: {error}");
             std::process::exit(1);
         });
         let args = windows_arguments(
@@ -176,7 +176,7 @@ pub fn ensure_admin() {
             "  {}",
             crate::ui::style::status(
                 crate::ui::style::Tone::Error,
-                "Нужны права администратора: запрос Windows отклонён. Запустите утилиту ещё раз и нажмите «Да».",
+                "Administrator permissions are required: Windows request is denied. Run the utility again and press Yes.",
             )
         );
         std::process::exit(1);
@@ -186,7 +186,7 @@ pub fn ensure_admin() {
     {
         let current_exe = std::env::current_exe().unwrap_or_default();
         let args = super::user_context::elevation_arguments().unwrap_or_else(|error| {
-            eprintln!("Не удалось сохранить профиль пользователя: {error}");
+            eprintln!("Unable to save user profile: {error}");
             std::process::exit(1);
         });
 
@@ -211,7 +211,7 @@ pub fn ensure_admin() {
             let script = match applescript_string_literal(&command) {
                 Ok(literal) => format!("do shell script {literal} with administrator privileges"),
                 Err(error) => {
-                    eprintln!("Не удалось подготовить команду повышения прав: {error}");
+                    eprintln!("Failed to prepare rights promotion team: {error}");
                     std::process::exit(1);
                 }
             };
@@ -231,7 +231,7 @@ pub fn ensure_admin() {
     {
         let current_exe = std::env::current_exe().unwrap_or_default();
         let args = super::user_context::elevation_arguments().unwrap_or_else(|error| {
-            eprintln!("Не удалось сохранить профиль пользователя: {error}");
+            eprintln!("Unable to save user profile: {error}");
             std::process::exit(1);
         });
         let is_tty = unsafe { libc::isatty(0) == 1 };
@@ -242,7 +242,7 @@ pub fn ensure_admin() {
                     std::process::exit(status.code().unwrap_or(1));
                 }
                 Err(error) => {
-                    eprintln!("Не удалось запустить {}: {error}", bin.display());
+                    eprintln!("Could not launch {}: {error}", bin.display());
                     std::process::exit(1);
                 }
             }
@@ -263,7 +263,7 @@ pub fn ensure_admin() {
             }
         }
         eprintln!(
-            "Не найден доверенный системный sudo/pkexec (/usr/bin/sudo, /bin/sudo, /usr/bin/pkexec). Запустите утилиту от имени root."
+            "No trusted system sudo/pkexec (/usr/bin/sudo, /bin/sudo, /usr/bin/pkexec) has been found. Run the utility on behalf of root."
         );
         std::process::exit(1);
     }
@@ -304,7 +304,7 @@ fn resolve_trusted_elevator(candidates: &[&str]) -> Option<std::path::PathBuf> {
 #[cfg(any(target_os = "macos", test))]
 fn applescript_string_literal(value: &str) -> Result<String, String> {
     if value.chars().any(char::is_control) {
-        return Err("Аргумент содержит недопустимые управляющие символы".into());
+        return Err("The argument contains inadmissible control symbols".into());
     }
     let mut out = String::with_capacity(value.len() + 2);
     out.push('"');
@@ -376,8 +376,7 @@ mod tests {
         // Prefers /usr/bin/sudo when present.
         assert_eq!(
             resolve_trusted_elevator_from(LINUX_SUDO_PATHS, |p| {
-                p == std::path::Path::new("/usr/bin/sudo")
-                    || p == std::path::Path::new("/bin/sudo")
+                p == std::path::Path::new("/usr/bin/sudo") || p == std::path::Path::new("/bin/sudo")
             }),
             Some(std::path::PathBuf::from("/usr/bin/sudo"))
         );
@@ -399,7 +398,10 @@ mod tests {
         );
 
         // Returns None when no trusted binary exists.
-        assert_eq!(resolve_trusted_elevator_from(LINUX_SUDO_PATHS, |_| false), None);
+        assert_eq!(
+            resolve_trusted_elevator_from(LINUX_SUDO_PATHS, |_| false),
+            None
+        );
 
         // Rejects any bare/relative program name even if validator would return true.
         assert_eq!(

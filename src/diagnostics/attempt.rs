@@ -44,8 +44,8 @@ fn take_staging_rollback() -> Option<bool> {
 pub(crate) fn note_xattr_error(path: &Path, error: &std::io::Error) {
     let file_name = safe_file_name(path);
     net::relay::log_event(&format!(
-        "Не удалось удалить com.apple.quarantine с {}: {error}",
-        file_name.as_deref().unwrap_or("временного файла"),
+        "Failed to remove com.apple.quarantine with {}: {error}",
+        file_name.as_deref().unwrap_or("time-file"),
     ));
     XATTR_ERRORS.with_borrow_mut(|errors| {
         if errors.len() < MAX_ERRORS {
@@ -239,7 +239,7 @@ fn extract_known_host(cause: &str) -> Option<String> {
 
 fn is_app_management_eperm(path: Option<&Path>, cause: &str) -> bool {
     extract_os_error(cause) == Some(1)
-        && (cause.starts_with("Защита «Управление приложениями»")
+        && (cause.starts_with("App Management blocked")
             || path.is_some_and(|p| {
                 p.ancestors()
                     .any(|dir| dir.extension().is_some_and(|ext| ext == "app"))
@@ -260,106 +260,108 @@ pub fn classify_error(
         "app_management_blocked"
     } else if has(&["integrity"]) {
         "asar_integrity"
-    } else if has(&["старый или смешанный патч", "старый патч диагностической"])
-    {
+    } else if has(&["old or mixed patch", "old patch diagnostic", "legacy patch"]) {
         "legacy_patch_missing_backup"
-    } else if has(&["частичный патч"]) {
+    } else if has(&["partial patch"]) {
         "partial_patch_missing_backup"
     } else if has(&[
         "invalid_section",
-        "секция за пределами файла",
-        "некорректное смещение секции",
-        "некорректная секция",
-        "переполнение секции",
-        "выходит за пределы секции",
+        "section outside the file",
+        "section offset",
+        "displacement of the section",
+        "incorrect section",
+        "section overflow",
+        "beyond section",
+        "beyond the section",
     ]) {
         "invalid_section"
-    } else if has(&["не поддерживается"]) {
+    } else if has(&["unsupported", "not supported"]) {
         "unsupported_version"
-    } else if has(&["неоднозначная"]) {
+    } else if has(&["ambiguous"]) {
         "ambiguous_signature"
-    } else if has(&["символическая ссылка"]) {
+    } else if has(&["symbolic link", "symlink"]) {
         "symlink_target"
     } else if has(&[
-        "закройте antigravity",
-        "всё ещё используются",
-        "запущен из antigravity",
+        "close antigravity",
+        "still in use",
+        "launched from antigravity",
+        "separate terminal",
     ]) {
         "application_open"
-    } else if has(&["повреждены границы блока hosts", "нет конца блока hosts"])
-    {
+    } else if has(&["hosts block boundaries", "hosts block has no end marker"]) {
         "hosts_block_damaged"
     } else if has(&["hosts"])
         && (matches!(os_error, Some(5 | 13))
             || has(&[
-                "отказано в доступе",
+                "access denied",
                 "access is denied",
                 "permission denied",
+                "отказано в доступе",
             ]))
     {
         "hosts_access_denied"
-    } else if has(&["lsof", "проверка открытых файлов", "restart manager"]) {
+    } else if has(&["lsof", "check open files", "restart manager"]) {
         "file_lock_check_failed"
-    } else if has(&["порт 53"]) {
+    } else if has(&["port 53"]) {
         "port_53_busy"
-    } else if has(&["не подтвердил готовность", "не подтвердила готовность"])
-    {
+    } else if has(&["did not confirm readiness", "has not confirmed readiness"]) {
         "relay_not_ready"
-    } else if has(&["a-ответ для agent"]) {
+    } else if has(&["a-response for agent"]) {
         "relay_no_agent_answer"
-    } else if has(&["a-ответ для браузерных"]) {
+    } else if has(&["a-response for browser"]) {
         "relay_no_browser_answer"
-    } else if has(&["dns-провайдер обхода (doh) не ответил"]) {
+    } else if has(&["dns bypass provider (doh) responded"]) {
         "doh_unreachable"
-    } else if has(&["dns не вернул адресов"]) {
+    } else if has(&["dns returned no addresses"]) {
         "route_no_addresses"
-    } else if has(&["нет tcp-подключения"]) {
+    } else if has(&["no tcp connection"]) {
         "route_tcp_failed"
-    } else if has(&["обрыв tls"]) {
+    } else if has(&["tls connection dropped"]) {
         "route_tls_failed"
-    } else if has(&["сертификат не прошёл"]) {
+    } else if has(&["certificate verification failed"]) {
         "route_certificate_failed"
-    } else if has(&["ошибкой http 5xx"]) {
+    } else if has(&["http 5xx"]) {
         "route_http_failed"
-    } else if has(&["не удалось подобрать маршрут", "проверенного маршрута"])
-    {
+    } else if has(&[
+        "could not find a route",
+        "verified route",
+        "no proven route",
+    ]) {
         "route_discovery_failed"
-    } else if has(&["физический выход в интернет", "физический адаптер"])
-    {
+    } else if has(&["physical network access", "physical adapter"]) {
         "no_physical_egress"
-    } else if has(&["уже существует dns-настройка"]) {
+    } else if has(&[
+        "dns settings already exist",
+        "there is already a dns setting",
+    ]) {
         "dns_conflict"
-    } else if has(&["уже обновляются другим процессом"]) {
+    } else if has(&[
+        "already updated by another process",
+        "already being updated by another process",
+    ]) {
         "network_lock_busy"
     } else if has(&[
         "launchctl",
         "schtasks",
         "systemctl",
-        "бинарник службы",
+        "service-binary",
         "plist",
     ]) {
         "service_install_failed"
     } else if matches!(os_error, Some(32))
-        || has(&[
-            "используется другим процессом",
-            "being used by another process",
-        ])
+        || has(&["used by another process", "being used by another process"])
     {
         "file_in_use"
     } else if matches!(os_error, Some(5 | 13))
-        || has(&[
-            "отказано в доступе",
-            "access is denied",
-            "permission denied",
-        ])
+        || has(&["denied access", "access is denied", "permission denied"])
     {
         "permission_denied"
     } else if matches!(os_error, Some(2 | 3)) || has(&["не удается найти", "no such file"])
     {
         "not_found"
-    } else if has(&["нет backup", "backup патча исчез"]) {
+    } else if has(&["no backup", "backup patch disappears"]) {
         "backup_missing"
-    } else if has(&["timed out", "тайм-аут", "время ожидания"]) {
+    } else if has(&["timed out", "time-out", "waiting-time"]) {
         "timeout"
     } else if step == "endpoints" {
         "endpoint_failed"
@@ -478,7 +480,7 @@ mod tests {
 
         let route = classify_error(
             "network",
-            "Не удалось подобрать маршрут: daily-cloudcode-pa.googleapis.com — DNS не вернул адресов (проверено адресов: 0); SECRET_TOKEN",
+            "Could not find a route: daily-cloudcode-pa.googleapis.com – DNS returned no addresses (verified addresses: 0); SECRET_TOKEN",
             None,
             None,
         );
@@ -491,7 +493,7 @@ mod tests {
 
         let truncated = classify_error(
             "patch_files",
-            "Секция за пределами файла",
+            "Section outside the file",
             Some(TargetKind::LanguageServer),
             Some(Path::new(
                 "C:\\Antigravity\\language_server_windows_x64.exe",

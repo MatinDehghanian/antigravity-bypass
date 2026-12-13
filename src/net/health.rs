@@ -59,7 +59,7 @@ pub(super) fn probe_browser_connected(
     )?;
     let status = parse_http_status(&header)?;
     if !(200..400).contains(&status) {
-        return Err(format!("Страница отвечает HTTP {status}"));
+        return Err(format!("Page responds to HTTP {status}"));
     }
     if (300..400).contains(&status)
         && String::from_utf8_lossy(&header).lines().any(|line| {
@@ -71,7 +71,7 @@ pub(super) fn probe_browser_connected(
             })
         })
     {
-        return Err("Страница перенаправила на проверку доступа".into());
+        return Err("Page redirected to access check".into());
     }
     Ok(())
 }
@@ -132,19 +132,19 @@ fn probe_response(
     terminator: &[u8],
 ) -> Result<Vec<u8>, String> {
     if Instant::now() >= deadline {
-        return Err("TLS: общий срок проверки истёк".into());
+        return Err("TLS: overall check timed out".into());
     }
     stream.set_nonblocking(false).map_err(|e| e.to_string())?;
     let mut handshake = connector.connect(host, DeadlineStream { stream, deadline });
     let mut tls = loop {
         if Instant::now() >= deadline {
-            return Err("TLS: общий срок проверки истёк".into());
+            return Err("TLS: overall check timed out".into());
         }
         match handshake {
             Ok(tls) => break tls,
             Err(native_tls::HandshakeError::Failure(e)) => {
                 if Instant::now() >= deadline {
-                    return Err("TLS: общий срок проверки истёк".into());
+                    return Err("TLS: overall check timed out".into());
                 }
                 return Err(format!("TLS/certificate: {e}"));
             }
@@ -197,13 +197,13 @@ fn probe_response(
 /// with a longer budget. Permanent errors (certificate verification failures,
 /// TLS alerts/resets, HTTP 5xx, or dead TCP connect timeouts) are NOT retried.
 fn is_transient_tls_timeout(error: &str) -> bool {
-    error.starts_with("TLS: общий срок проверки истёк")
+    error.starts_with("TLS: overall check timed out")
         || error == "HTTP write: timeout"
         || error == "HTTP header: timeout"
 }
 
 fn is_diagnostic_tls_timeout(error: &str) -> bool {
-    is_transient_tls_timeout(error) || error.starts_with("TCP/TLS/HTTP: общий срок проверки истёк")
+    is_transient_tls_timeout(error) || error.starts_with("TCP/TLS/HTTP: overall check timed out")
 }
 
 fn probe_ip_with_retry<F>(
@@ -236,7 +236,7 @@ fn probe_address(addr: SocketAddr, host: &str, deadline: Instant) -> Result<u16,
     let left = deadline
         .checked_duration_since(Instant::now())
         .filter(|d| !d.is_zero())
-        .ok_or("TCP/TLS/HTTP: общий срок проверки истёк")?;
+        .ok_or("TCP/TLS/HTTP: overall check timed out")?;
     let stream = TcpStream::connect_timeout(&addr, left).map_err(|e| format!("TCP: {e}"))?;
     probe_connected(stream, host, deadline)
 }
@@ -364,7 +364,7 @@ fn probe_until(
         ..Default::default()
     };
     if Instant::now() >= deadline {
-        report.error = Some("DNS: общий срок проверки истёк".into());
+        report.error = Some("DNS: overall check timed out".into());
         return report;
     }
     let addrs = match resolve(host) {
@@ -379,13 +379,13 @@ fn probe_until(
     // A platform lookup may finish after its caller has timed out. It must not
     // start a late TCP/TLS connection or extend the original shared deadline.
     if Instant::now() >= deadline {
-        report.error = Some("DNS: общий срок проверки истёк".into());
+        report.error = Some("DNS: overall check timed out".into());
         return report;
     }
-    let mut last_error = "DNS: нет A/AAAA".to_string();
+    let mut last_error = "DNS: No A/AAAA".to_string();
     for addr in addrs {
         if Instant::now() >= deadline {
-            last_error = "TCP/TLS/HTTP: общий срок проверки истёк".into();
+            last_error = "TCP/TLS/HTTP: overall check timed out".into();
             break;
         }
         let result = probe(addr, host, deadline);
@@ -397,7 +397,7 @@ fn probe_until(
                 report.used_ipv6 = addr.is_ipv6();
                 report.looks_like_google = super::resolvers::looks_google(&addr.ip());
                 if status >= 500 {
-                    report.error = Some(format!("HTTP {status}: сервер недоступен"));
+                    report.error = Some(format!("HTTP {status}: The server is not available"));
                 }
                 return report;
             }
@@ -454,7 +454,7 @@ fn probe_hosts_with(
                 let _ = tx.send(ProbeMessage::Complete(index, report));
             })
         {
-            reports[index].error = Some(format!("Не удалось запустить проверку: {error}"));
+            reports[index].error = Some(format!("Failed to run the test: {error}"));
             finished[index] = true;
             remaining -= 1;
         }
@@ -484,11 +484,11 @@ fn probe_hosts_with(
         if !finished {
             report.latency_ms = started.elapsed().as_millis();
             report.error = Some(if interrupted {
-                "Проверка прервана".into()
+                "Verification aborted".into()
             } else if report.resolved.is_empty() {
-                "DNS: общий срок проверки истёк".into()
+                "DNS: overall check timed out".into()
             } else {
-                "TCP/TLS/HTTP: общий срок проверки истёк".into()
+                "TCP/TLS/HTTP: overall check timed out".into()
             });
         }
     }
@@ -577,7 +577,7 @@ pub(crate) mod tests {
             |_| {},
         );
         assert_eq!(calls.load(Ordering::SeqCst), 1);
-        assert!(report.error.unwrap().contains("срок проверки истёк"));
+        assert!(report.error.unwrap().contains("check timed out"));
     }
 
     #[test]
@@ -623,7 +623,7 @@ pub(crate) mod tests {
             .error
             .as_ref()
             .unwrap()
-            .contains("срок проверки истёк"));
+            .contains("check timed out"));
     }
 
     #[test]
@@ -793,7 +793,7 @@ pub(crate) mod tests {
                 attempts += 1;
                 budgets.push(deadline.saturating_duration_since(Instant::now()));
                 if attempts == 1 {
-                    Err("TLS: общий срок проверки истёк".into())
+                    Err("TLS: overall check timed out".into())
                 } else {
                     Ok(200)
                 }
@@ -811,30 +811,25 @@ pub(crate) mod tests {
             "TCP: connection timed out",
         ] {
             let mut calls = 0usize;
-            let err = probe_ip_with_retry(
-                Duration::from_millis(45),
-                Duration::from_millis(80),
-                |_| {
+            let err =
+                probe_ip_with_retry(Duration::from_millis(45), Duration::from_millis(80), |_| {
                     calls += 1;
                     Err(permanent.into())
-                },
-            )
-            .unwrap_err();
+                })
+                .unwrap_err();
             assert_eq!(calls, 1, "should not retry permanent error: {permanent}");
             assert_eq!(err, permanent);
         }
 
         // 3) Second consecutive timeout stops after 2 attempts total (never loops).
         let mut calls = 0usize;
-        assert!(probe_ip_with_retry(
-            Duration::from_millis(20),
-            Duration::from_millis(40),
-            |_| {
+        assert!(
+            probe_ip_with_retry(Duration::from_millis(20), Duration::from_millis(40), |_| {
                 calls += 1;
                 Err("HTTP header: timeout".into())
-            }
-        )
-        .is_err());
+            })
+            .is_err()
+        );
         assert_eq!(calls, 2);
 
         // 4) Diagnostic adaptive retry retries ONLY hosts that resolved DNS and hit TLS timeout.
@@ -857,7 +852,7 @@ pub(crate) mod tests {
                 "jitter.invalid" => {
                     let n = s_c.fetch_add(1, Ordering::SeqCst);
                     if n == 0 {
-                        Err("TLS: общий срок проверки истёк".into())
+                        Err("TLS: overall check timed out".into())
                     } else {
                         Ok(401)
                     }

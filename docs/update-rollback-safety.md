@@ -1,102 +1,92 @@
-# Откат после обновления приложения
+# Pushback after app update
 
-Откат снимает обход с установленной версии Antigravity. Возврат к прежнему
-выпуску приложения требует его полного установщика: копия одного старого
-исполняемого файла не восстанавливает согласованный набор ресурсов.
+The rollback removes the crawl from the installed version of Antigravity.Returning to a previous release
+of the application requires its full installer: a copy of one old executable file does not restore a
+consistent set of resources.
 
-## Версии и исходные копии
+## Versions and original copies
 
-* Повторное применение и миграция профиля патча сохраняют первоначальный
-  чистый backup этой версии. Старый и смешанный x64 v1/v2-патч проверяются
-  вместе со всеми исходными участками. Частичная копия не становится original.
-* Когда обновление заменило файл чистой поддерживаемой версией, откат
-  возвращает `AlreadyStock`. Прежний журнал архивируется, backups сохраняются.
-* Новый патч чистой обновлённой версии создаёт её собственную исходную копию.
-  Откат возвращает эту версию, сохраняя обновление приложения.
-* Неизвестная версия, несогласованный журнал и повреждённый backup приводят
-  к отказу от замены. Без точной исходной копии нужна переустановка этой версии.
+* The re-application and migration of the patch profile retain the original pure backup of this version.
+  The old and mixed x64 v1/v2 patch are validated along with all the original portions. The partial copy
+  does not become original.
+* When the update replaced the file with a clean supported version, the rollback returns `AlreadyStock`.
+  The previous log is archived, the backups are saved.
+* A new patch of the clean updated version creates its own original copy. A rollback returns that version,
+  keeping the app updated.
+* An unknown version, a mismatched log, and a corrupted backup result in no replacement, and without an
+  exact original copy, you need to reinstall that version.
 
-## Запись и конкурирующее обновление
+## Recording and Competitive Update
 
-Все journal apply/restore и legacy-восстановления используют guarded replacement.
-Большая копия и backup готовятся до перемещения целевого файла. Затем текущий
-файл захватывается, его содержимое проверяется, а подготовленная замена
-публикуется только если целевое имя свободно. Обновление, появившееся под этим
-именем, не перезаписывается даже при конфликте в момент публикации.
+All journal apply/restore and legacy restores use guarded replacement. A large copy and backup are
+prepared before the target file is moved. The current file is then captured, its contents are verified,
+and the prepared replacement is published only if the target name is free. The update that appeared under
+this name is not overwritten even in a conflict at the time of publication.
 
-На Windows handle запрещает конкурирующую запись/удаление захваченного файла.
-Перемещение выполняется через этот handle с `ReplaceIfExists=false`; публикация
-использует `persist_noclobber`. См. [FILE_RENAME_INFO](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_rename_info).
+On Windows handle, you can prevent competing recording/deletion of a captured file.
+`ReplaceIfExists=false`; the publication uses `persist_noclobber` See?
+[FILE_RENAME_INFO](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_rename_info).
 
-На macOS проверяются процессы, удерживающие уже захваченный файл, через `lsof`.
-Ошибка проверки и другой открывший файл процесс отменяют запись. Содержимое
-сохранённого файла повторно проверяется после публикации. Unix `flock` является
-advisory lock и сам по себе не исключает чужие записи через старый descriptor;
-см. [flock](https://man7.org/linux/man-pages/man2/flock.2.html).
+On macOS, the processes that hold an already captured file are checked through `lsof`. Verification error
+and another process that opens the file cancel the record. The contents of the saved file are re-checked
+after publication. Unix `flock` is an advisory lock and does not in itself exclude other people's entries
+through the old descriptor; see [flock](https://man7.org/linux/man-pages/man2/flock.2.html).
 
-Во время замены целевое имя кратковременно отсутствует; операция требует
-закрытого приложения. Захваченный файл и маркер сохраняются в скрытом соседнем
-каталоге `.имя.ag-transaction-*`. После прерывания восстановление использует
-сохранённый inode только при отсутствующем целевом имени и проверенном маркере.
-Появившийся файл сохраняется. Завершённые и отменённые транзакции не воскрешают
-старые файлы после их последующего удаления пользователем.
+During the replacement, the target name is briefly absent; the operation requires a closed application.
+The captured file and the token are stored in the hidden adjacent directory `.name.ag-transaction-*`.
+After an interrupt, the recovery uses the stored inode only when the target name is missing and the
+verified token is verified. The file that appears is saved. Completed and canceled transactions do not
+resurrect the old files after their subsequent deletion by the user.
 
-Чистые завершённые транзакции очищаются на Windows. На macOS очистка также
-требует неизменённого содержимого, отсутствия открытых handles и дополнительных
-hard links. Неоднозначные и конфликтующие копии сохраняются для восстановления;
-они могут занимать размер полного исполняемого файла. На других Unix такие
-копии сохраняются консервативно. Это не гарантия координации с произвольной
-программой, передающей открытые descriptors или меняющей дополнительные hard
-links. Перед повторным откатом следует завершить обновление приложения.
+Net completed transactions are cleared on Windows. On macOS, cleaning also requires unmodified content, no
+open handles, and no additional hard links. Ambiguous and conflicting copies are saved for recovery; they
+can be the size of the full executable. On other Unix, such copies are saved conservatively. This is not a
+guarantee of coordination with an arbitrary program that transmits open descriptors or changes additional
+hard links.
 
-CLI-операции записи сериализованы существующим single-instance lock: глобальным
-mutex на Windows и удерживаемым `flock` на Unix. Статус и диагностика остаются
-операциями чтения. Восстановление незавершённых транзакций выполняется отдельно
-перед поиском целей для применения и отката, включая временно отсутствующий CLI.
+CLI recording operations are serialized by the existing single-instance lock: global mutex on Windows and
+held `flock` on Unix. Status and diagnostics remain read operations. Recovery of unfinished transactions
+is performed separately before finding targets for application and rollback, including a temporarily
+missing CLI.
 
-## Настройки IDE и доступ пользователя
+## IDE settings and user access
 
-Если `settings.json` не менялся после настройки, сохраняется точный откат всех
-байтов. При пользовательских правках возвращается только `jetski.cloudCodeUrl`;
-новые предпочтения, комментарии, BOM и остальные ключи сохраняются. Если сам
-endpoint изменён пользователем, он сохраняется, включая повторный откат.
-Прежний локальный endpoint блокирует отключение необходимого ему шлюза.
+If `settings.json` has not changed after setting up, the exact rollback of all bytes is saved. When user
+edits, only `jetski.cloudCodeUrl` is returned; new preferences, comments, BOM and other keys are saved. If
+the endpoint itself is modified by the user, it is saved, including a recoil. The old local endpoint
+blocks the shutdown of the desired gateway.
 
-`CLOUD_CODE_URL` для App и CLI восстанавливается так же: на Windows из копии
-значения реестра с его типом, на macOS по журналу `macos-daily-endpoint.json`.
-На macOS откат удаляет только LaunchAgent `com.antigravity.bypass.daily-endpoint`
-с прежним содержимым и помеченный блок в `~/.zshenv` и `~/.bash_profile`; файл
-профиля, созданный утилитой и оставшийся пустым, удаляется. Значение сеанса
-возвращается, только если в нём всё ещё daily.
+`CLOUD_CODE_URL` for App and CLI is restored in the same way: on Windows, from a copy of the registry
+value with its type, on macOS, from the `macos-daily-endpoint.json` journal. On macOS, the rollback
+deletes only LaunchAgent `com.antigravity.bypass.daily-endpoint` with the same content and the tagged
+block in `~/.zshenv` and `~/.bash_profile`; the profile file created by the utility and left empty is
+deleted. The session value is returned only if it is still in it.
 
-Новые JSONC-журналы сохраняют проверенные снимки применённых настроек. Для старых
-журналов владение ключом подтверждается воспроизведением прежнего изменения и
-сравнением SHA-256. Неоднозначный JSONC и повреждённые копии блокируют запись.
+New JSONC logs retain verified snapshots of the settings used. For older logs, ownership of the key is
+confirmed by replaying the previous change and comparing SHA-256. Ambiguous JSONC and corrupted copies
+block the record.
 
-Новые каталоги настроек macOS получают владельца профиля и права `0700`, новые
-файлы — владельца родителя и `0600` до публикации. Новые каталоги backup и
-транзакций также наследуют владельца родителя. Существующие права сохраняются.
-Если отсутствующий settings.json должен создаваться в существующем каталоге
-другого владельца, операция отказывается от создания недоступного файла.
+New macOS settings directories get the profile owner and `0700` rights, new parent owner files, and `0600`
+prior to publication. New backup and transaction directories also inherit the parent owner. Existing
+rights are retained. If the missing settings.json is to be created in another owner's existing directory,
+the operation refuses to create an unavailable file.
 
-## Проверки
+## Checks
 
-Регрессии покрывают обновление до отката, обновление во время подготовки и
-публикации, удаление нового пользовательского файла, прерванную запись,
-повторный запуск, смешанный x64-патч, исходные копии нескольких версий,
-пользовательские правки JSONC и обнаружение официального Go CLI.
+Regressions cover an update to rollback, an update during preparation and publication, deletion of a new
+user file, an aborted write, a restart, a mixed x64 patch, multiple version original copies, JSONC custom
+edits, and official Go CLI detection.
 
 ```text
 cargo test --locked --all-targets
 python tests/verify_cli_profiles.py
 ```
 
-Закреплённые официальные CLI 1.2.10 ARM64, 1.2.14 ARM64 и 1.2.14 x64 проверяются
-по SHA-256. Во временных копиях проверяются обнаружение, патч, миграция,
-повторное применение и точный откат. На macOS проверяется также штатный codesign.
-Эта проверка обязательна в release build до упаковки; release job зависит от
-успешных Windows/macOS ARM64/macOS Intel сборок.
+The official CLI 1.2.10 ARM64, 1.2.14 ARM64, and 1.2.14 x64 are verified using SHA-256. Temporary copies
+check for detection, patch, migration, reuse and exact rollback. MacOS also checks for full-time codesign.
+This check is mandatory in release build prior to packaging; job release depends on successful
+Windows/macOS ARM64/macOS Intel builds.
 
-Локально доступен Windows. Сборка для двух архитектур macOS проверяется без
-исполнения; native macOS проверки прав, открытых файлов и codesign требуют CI.
-Вход с настоящим аккаунтом и ответы модели этим набором не проверяются.
+Windows is locally available. Build for two macOS architectures is verified without execution; native
+macOS rights, open files, and codesign require CI. Login with a real account and model responses with this
+set are not verified.

@@ -356,8 +356,8 @@ fn start_network_refresh(policy: RoutePolicy) {
             let error = refresh_windows_network(&mut state).err();
             if error != previous_error {
                 match &error {
-                    Some(error) => log_event(&format!("Обновление подключения отложено: {error}")),
-                    None => log_event("Маршруты и DNS обновлены для текущего подключения"),
+                    Some(error) => log_event(&format!("Connection update delayed: {error}")),
+                    None => log_event("Routes and DNS Updated for Current Connection"),
                 }
             }
             if error.is_none() && last_pin_check.elapsed() >= PIN_HEALTH_INTERVAL {
@@ -368,7 +368,7 @@ fn start_network_refresh(policy: RoutePolicy) {
                     }
                     Err(err) => {
                         if pin_error.as_deref() != Some(err.as_str()) {
-                            log_event(&format!("Проверка резервных адресов отложена: {err}"));
+                            log_event(&format!("Backup address check delayed: {err}"));
                             pin_error = Some(err);
                         }
                     }
@@ -419,7 +419,7 @@ fn start_network_refresh(policy: RoutePolicy) {
                     Err(error) => {
                         consecutive_errors = consecutive_errors.saturating_add(1);
                         if last_error.as_deref() != Some(error.as_str()) {
-                            log_event(&format!("Проверка резервных адресов отложена: {error}"));
+                            log_event(&format!("Backup address check delayed: {error}"));
                             last_error = Some(error);
                         }
                         true
@@ -530,7 +530,7 @@ fn refresh_system_network(notifications: &mpsc::Receiver<()>, subscribed: bool) 
                 Err(error) => {
                     consecutive_pin_errors = consecutive_pin_errors.saturating_add(1);
                     if pin_error.as_deref() != Some(error.as_str()) {
-                        log_event(&format!("Обновление резервных адресов отложено: {error}"));
+                        log_event(&format!("Update of backup addresses delayed: {error}"));
                         pin_error = Some(error);
                     }
                     true
@@ -554,7 +554,7 @@ fn refresh_system_network(notifications: &mpsc::Receiver<()>, subscribed: bool) 
             if error != follow_error {
                 if let Some(error) = &error {
                     log_event(&format!(
-                        "Переключение правил после смены VPN отложено: {error}"
+                        "Switching rules after changing VPN delayed: {error}"
                     ));
                 }
                 follow_error = error;
@@ -695,7 +695,7 @@ pub fn listen_ip() -> String {
 pub fn save_listen_ip(ip: Ipv4Addr) -> Result<(), String> {
     let canonical = ip.to_string();
     if parse_allowed_listen_ip(&canonical).is_none() {
-        return Err(format!("Недопустимый loopback-адрес релея: {canonical}"));
+        return Err(format!("Unacceptable loopback relay address: {canonical}"));
     }
     crate::system::fs_utils::robust_write_file(
         &listen_conf_path(),
@@ -711,7 +711,7 @@ pub fn clear_listen_ip_config() -> Result<(), String> {
     match fs::remove_file(listen_conf_path()) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => return Err(format!("Не удалось сбросить listen.conf: {error}")),
+        Err(error) => return Err(format!("Failed to reset listen.conf: {error}")),
     }
     if let Ok(mut lock) = LISTEN_IP_CACHE.write() {
         *lock = None;
@@ -788,7 +788,7 @@ pub(super) fn load_route_policy() -> Result<RoutePolicy, String> {
         Ok(marker) if marker == SYSTEM_ROUTE_MARKER => return Ok(RoutePolicy::System),
         Ok(_) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => return Err(format!("Режим маршрутизации: {error}")),
+        Err(error) => return Err(format!("Routing mode: {error}")),
     }
     Ok(RoutePolicy::Physical)
 }
@@ -802,7 +802,7 @@ pub(super) fn save_route_policy(policy: RoutePolicy) -> Result<(), String> {
     match fs::remove_file(mode_conf_path()) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(format!("Не удалось сбросить mode.conf: {error}")),
+        Err(error) => Err(format!("Failed to reset mode.conf: {error}")),
     }
 }
 
@@ -939,8 +939,7 @@ pub fn run() -> Result<(), String> {
     start_network_refresh(policy);
     let listen_ip = listen_ipv4();
     let addr = format!("{}:{}", listen_ip, LISTEN_PORT);
-    let socket =
-        UdpSocket::bind(&addr).map_err(|e| format!("Не удалось занять {}: {}", addr, e))?;
+    let socket = UdpSocket::bind(&addr).map_err(|e| format!("Failed to take {}: {}", addr, e))?;
     #[cfg(target_os = "linux")]
     start_tcp_listener(&addr)?;
     let _ = crate::net::socket::set_socket_buffers(&socket, 512 * 1024);
@@ -950,8 +949,7 @@ pub fn run() -> Result<(), String> {
     thread::spawn(move || {
         let mut bytes = [0u8; 512];
         while let Ok((n, peer)) = health.recv_from(&mut bytes) {
-            if question_name(&bytes[..n])
-                .is_some_and(|name| name.eq_ignore_ascii_case(HEALTH_NAME))
+            if question_name(&bytes[..n]).is_some_and(|name| name.eq_ignore_ascii_case(HEALTH_NAME))
             {
                 if let Some(reply) =
                     crate::net::client::address_response(&bytes[..n], &[Ipv4Addr::LOCALHOST])
@@ -1182,7 +1180,7 @@ pub fn local_dns_available() -> Result<bool, String> {
         {
             Ok(false)
         }
-        Err(error) => Err(format!("Проверка локального DNS: {error}")),
+        Err(error) => Err(format!("Local DNS Testing: {error}")),
     }
 }
 
@@ -1481,9 +1479,19 @@ mod tests {
             );
         }
         // Disallowed/external IPs must never be accepted from listen.conf.
-        for bad in ["8.8.8.8", "127.0.0.60", "127.65.71.1", "0.0.0.0", "not-an-ip"] {
+        for bad in [
+            "8.8.8.8",
+            "127.0.0.60",
+            "127.65.71.1",
+            "0.0.0.0",
+            "not-an-ip",
+        ] {
             fs::write(&conf, bad).unwrap();
-            assert_eq!(read_listen_ip_from(&conf), None, "unexpectedly accepted {bad}");
+            assert_eq!(
+                read_listen_ip_from(&conf),
+                None,
+                "unexpectedly accepted {bad}"
+            );
         }
 
         let pool = [

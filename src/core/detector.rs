@@ -492,7 +492,12 @@ fn recover_cli_in_dirs(dirs: &[PathBuf]) -> Result<(), String> {
         let resolved = match std::fs::canonicalize(dir) {
             Ok(resolved) => resolved,
             Err(error) if unavailable_cli_search_root(&error) => continue,
-            Err(error) => return Err(format!("Проверка каталога PATH {}: {error}", dir.display())),
+            Err(error) => {
+                return Err(format!(
+                    "Check the catalog of PATH {}: {error}",
+                    dir.display()
+                ))
+            }
         };
         if visited.insert(resolved.clone()) {
             recover_directory(&resolved, 0, 0, None, true)?;
@@ -600,9 +605,7 @@ fn recover_explicit_file(path: &Path) -> Result<(), String> {
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
-    let name = path
-        .file_name()
-        .ok_or("Нет имени восстанавливаемого файла")?;
+    let name = path.file_name().ok_or("No name of the recoverable file")?;
     recover_directory(parent, 0, 0, Some(name), false)
 }
 
@@ -738,8 +741,7 @@ pub fn cli_paths_in_targets(targets: &[FoundTarget]) -> Vec<PathBuf> {
         if target.kind != TargetKind::AgyCli {
             continue;
         }
-        let canonical =
-            std::fs::canonicalize(&target.path).unwrap_or_else(|_| target.path.clone());
+        let canonical = std::fs::canonicalize(&target.path).unwrap_or_else(|_| target.path.clone());
         if !unique
             .iter()
             .any(|existing| same_target_path(existing, &canonical))
@@ -1347,7 +1349,7 @@ mod detection_tests {
     #[test]
     fn malformed_path_entries_do_not_block_recovery_in_a_later_valid_directory() {
         let root = tempfile::tempdir().unwrap();
-        let cli_dir = root.path().join("CLI с пробелами");
+        let cli_dir = root.path().join("CLI with spaces");
         std::fs::create_dir(&cli_dir).unwrap();
         let cli = cli_dir.join("agy.exe");
         let original = cli_fixture(true, false);

@@ -430,7 +430,7 @@ fn capture_tcp() -> Result<TcpSnapshot, String> {
         let out = crate::system::command::output("netsh", ["int", "tcp", "dump"])
             .map_err(|e| e.to_string())?;
         if !out.status.success() {
-            return Err("Не удалось сохранить TCP snapshot".into());
+            return Err("Failed to save TCP snapshot".into());
         }
         let text = String::from_utf8_lossy(&out.stdout);
         for token in text.split_whitespace() {
@@ -451,7 +451,7 @@ fn capture_tcp() -> Result<TcpSnapshot, String> {
                     let out = crate::system::command::output("sysctl", ["-n", key])
                         .map_err(|e| e.to_string())?;
                     if !out.status.success() {
-                        return Err(format!("Нет snapshot {key}"));
+                        return Err(format!("No snapshot {key}"));
                     }
                     String::from_utf8_lossy(&out.stdout).trim().to_string()
                 }
@@ -460,7 +460,7 @@ fn capture_tcp() -> Result<TcpSnapshot, String> {
         }
     }
     if original.len() != tcp_tunables().len() || original.is_empty() {
-        return Err("Неполный TCP snapshot; настройки не изменены".into());
+        return Err("Incomplete TCP snapshot; settings unchanged".into());
     }
     Ok(TcpSnapshot {
         platform: std::env::consts::OS.into(),
@@ -476,7 +476,9 @@ fn validate_snapshot(snapshot: &TcpSnapshot) -> Result<(), String> {
             })
         })
     {
-        return Err("TCP snapshot повреждён, неполон или относится к другой платформе".into());
+        return Err(
+            "TCP snapshot is corrupted, incomplete, or belongs to another platform.".into(),
+        );
     }
     Ok(())
 }
@@ -487,7 +489,7 @@ fn valid_tcp_setting(key: &str, value: &str) -> Result<(), String> {
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-')
     {
-        return Err("Некорректный TCP snapshot".into());
+        return Err("Incorrect TCP snapshot".into());
     }
     Ok(())
 }
@@ -538,18 +540,20 @@ fn write_tcp(key: &str, value: &str) -> Result<(), String> {
     if out.status.success() {
         Ok(())
     } else {
-        Err(format!("Не применён TCP {key}; snapshot сохранён"))
+        Err(format!(
+            "Could not apply TCP setting {key}. Snapshot preserved."
+        ))
     }
 }
 pub fn tune_os_network_stack() -> Result<Vec<String>, String> {
     if !crate::system::privilege::is_admin() {
-        return Err("Требуются права администратора".into());
+        return Err("Administrator rights required".into());
     }
     if tcp_backup_path().exists() && !tcp_state_path().exists() {
         // Releases 1.x changed TCP without a complete snapshot. Capturing the
         // current values now could record their changes as the originals.
         return Err(format!(
-            "Найден {} от версии 1.x: текущие параметры TCP могли остаться изменёнными. Сбросьте TCP к стандартным значениям (Windows: netsh int tcp reset, затем перезагрузка), удалите этот файл и повторите",
+            "Found {} from version 1.x: current TCP settings may have remained changed. Reset TCP to standard values (Windows: netsh int tcp reset, then reboot), delete this file and repeat",
             tcp_backup_path().display()
         ));
     }
@@ -575,7 +579,7 @@ pub fn tune_os_network_stack() -> Result<Vec<String>, String> {
         .iter()
         .any(|(key, value)| actual.original.get(*key).map(String::as_str) != Some(*value))
     {
-        return Err("Проверка TCP после записи не пройдена; snapshot сохранён".into());
+        return Err("TCP check after recording failed; snapshot saved".into());
     }
     Ok(logs)
 }
@@ -589,7 +593,7 @@ fn restore_tcp_snapshot() -> Result<Vec<String>, String> {
         current.original.get(*key) != snapshot.original.get(*key)
             && current.original.get(*key).map(String::as_str) != Some(*applied)
     }) {
-        return Err("TCP изменён после настройки; текущие значения и backup сохранены".into());
+        return Err("TCP changed after setting up; current values and backup saved".into());
     }
     let original: Vec<(&str, &str)> = snapshot
         .original
@@ -598,12 +602,10 @@ fn restore_tcp_snapshot() -> Result<Vec<String>, String> {
         .collect();
     write_tcp_all(&original)?;
     if capture_tcp()?.original != snapshot.original {
-        return Err("Проверка TCP rollback не пройдена; snapshot сохранён".into());
+        return Err("TCP rollback failed; snapshot saved".into());
     }
     fs::remove_file(tcp_state_path()).map_err(|e| e.to_string())?;
-    Ok(vec![
-        "Исходные TCP параметры восстановлены и проверены".into()
-    ])
+    Ok(vec!["Initial TCP parameters restored and verified".into()])
 }
 
 /// Rollback restores only settings captured by the current engine.

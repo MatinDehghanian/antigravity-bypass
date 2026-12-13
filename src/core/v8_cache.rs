@@ -85,7 +85,7 @@ fn clear_directory(dir: &Path) -> Result<usize, String> {
         Err(error) => return Err(describe(&error)),
     };
     if !metadata.is_dir() || is_link(&metadata) {
-        return Err(describe(&"ожидался обычный каталог кэша"));
+        return Err(describe(&"I expected a regular cache catalog."));
     }
     let root = fs::canonicalize(dir).map_err(|error| describe(&error))?;
     let entries = fs::read_dir(&root).map_err(|error| describe(&error))?;
@@ -97,12 +97,12 @@ fn clear_directory(dir: &Path) -> Result<usize, String> {
             let path = entry.path();
             let metadata = fs::symlink_metadata(&path).map_err(|error| describe(&error))?;
             if is_link(&metadata) {
-                return Err(describe(&"в кэше обнаружена ссылка; она сохранена"));
+                return Err(describe(&"a link is found in the cache; it is stored"));
             }
             // Resolve and check the destination before any recursive removal.
             let resolved = fs::canonicalize(&path).map_err(|error| describe(&error))?;
             if resolved == root || !resolved.starts_with(&root) {
-                return Err(describe(&"путь выходит за пределы каталога кэша"));
+                return Err(describe(&"The path goes beyond the cache catalog"));
             }
             let removal = if metadata.is_dir() {
                 fs::remove_dir_all(&resolved)

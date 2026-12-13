@@ -61,9 +61,9 @@ pub(crate) fn migrate_app_backup(path: &Path) -> Result<(), String> {
     let source = adjacent_directory(path);
     match fs::symlink_metadata(&source) {
         Ok(metadata) if metadata.is_dir() => (),
-        Ok(_) => return Err("Старый каталог backup не является обычным каталогом".into()),
+        Ok(_) => return Err("The old backup directory is not a regular directory".into()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(format!("Старый каталог backup: {error}")),
+        Err(error) => return Err(format!("Old backup catalogue: {error}")),
     }
     macos_app::check_write_access(path)?;
     recover_pending(&source.join("current.json"))?;
@@ -72,15 +72,11 @@ pub(crate) fn migrate_app_backup(path: &Path) -> Result<(), String> {
     match macos_app::rename_exclusive(&source, &destination) {
         Ok(()) => return Ok(()),
         Err(error) if matches!(error.raw_os_error(), Some(libc::EXDEV | libc::EEXIST)) => (),
-        Err(error) => {
-            return Err(format!(
-                "Не удалось вынести старый backup из приложения: {error}"
-            ))
-        }
+        Err(error) => return Err(format!("Can't take the old backup from the app: {error}")),
     }
     copy_legacy_directory(&source, &destination)?;
     let archive = macos_app::archive_legacy(path, &source).map_err(|error| {
-        format!("Копия старого backup сохранена, не удалось убрать его из приложения: {error}")
+        format!("Copy of old backup saved, unable to remove it from app: {error}")
     })?;
     // Every file was verified byte-for-byte in Application Support: the
     // archived source is only a duplicate of hundreds of megabytes.
@@ -105,18 +101,14 @@ fn copy_legacy_directory(source: &Path, destination: &Path) -> Result<(), String
                 {
                     ()
                 }
-                Ok(_) => {
-                    return Err("Старый и новый backup различаются; обе копии сохранены".into())
-                }
+                Ok(_) => return Err("Old and new backups differ; both copies are saved".into()),
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                     guarded_write_file(&copy, None, Some(&bytes))?;
                 }
                 Err(error) => return Err(error.to_string()),
             }
         } else {
-            return Err(
-                "Старый backup содержит ссылку или специальный файл; перенос отменён".into(),
-            );
+            return Err("Old backup contains a link or special file; transfer cancelled".into());
         }
     }
     Ok(())
@@ -151,7 +143,7 @@ fn apply_impl(
 ) -> Result<(), String> {
     let current = read_optional(path)?;
     if current.as_deref() != before {
-        return Err("Файл изменён другим процессом; повторите проверку".into());
+        return Err("File modified by another process; recheck".into());
     }
     // `current` equals `before`: hash those bytes once for every comparison
     // and record field below (a 100 MB executable takes noticeable time).
@@ -169,7 +161,7 @@ fn apply_impl(
             && (before_hash == r.modified || r.previous.as_ref() == Some(&before_hash))
     });
     if require_continuation && continuation.is_none() {
-        return Err("Журнал прежнего патча недоступен или изменён; обновление отменено".into());
+        return Err("Previous patch log is unavailable or changed; update cancelled".into());
     }
     let original = continuation
         .map(|r| r.original.clone())
@@ -182,7 +174,7 @@ fn apply_impl(
     // A backup written just now holds exactly the hashed bytes; reading it back
     // would only hit the page cache. An existing backup is always verified.
     if !wrote_backup && digest(&fs::read(&backup).map_err(|e| e.to_string())?) != original {
-        return Err("Повреждена резервная копия; запись отменена".into());
+        return Err("Corrupted backup. Write canceled.".into());
     }
     let snapshots = profile.ends_with("jsonc");
     if snapshots {
@@ -233,9 +225,9 @@ fn load_record(path: &Path) -> Result<Option<Record>, String> {
 
 fn original_bytes(path: &Path, record: &Record) -> Result<Vec<u8>, String> {
     let bytes = fs::read(directory(path)?.join(format!("{}.bin", record.original)))
-        .map_err(|e| format!("Backup недоступен: {e}"))?;
+        .map_err(|e| format!("Backup unavailable: {e}"))?;
     if digest(&bytes) != record.original {
-        return Err("Хеш backup не совпадает; откат отменён".into());
+        return Err("Hash backup doesn't match; rollback cancelled".into());
     }
     Ok(bytes)
 }
@@ -261,7 +253,7 @@ fn save_snapshot(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let snapshot = directory(path)?.join(format!("{}.applied.bin", digest(bytes)));
     match read_optional(&snapshot)? {
         Some(existing) if existing == bytes => Ok(()),
-        Some(_) => Err("Повреждена копия применённых настроек".into()),
+        Some(_) => Err("Damaged copy of the applied settings".into()),
         None => guarded_write_file(&snapshot, None, Some(bytes)),
     }
 }
@@ -278,9 +270,9 @@ pub fn read_modified(path: &Path) -> Result<Option<Vec<Vec<u8>>>, String> {
     let mut snapshots = Vec::new();
     for hash in std::iter::once(&record.modified).chain(record.previous.iter()) {
         let bytes = fs::read(directory(path)?.join(format!("{hash}.applied.bin")))
-            .map_err(|e| format!("Копия применённых настроек недоступна: {e}"))?;
+            .map_err(|e| format!("A copy of the applied settings is not available: {e}"))?;
         if digest(&bytes) != *hash {
-            return Err("Повреждена копия применённых настроек".into());
+            return Err("Damaged copy of the applied settings".into());
         }
         snapshots.push(bytes);
     }
@@ -293,7 +285,9 @@ pub fn verified_original(path: &Path, expected: &[u8]) -> Result<Option<Vec<u8>>
     };
     let hash = digest(expected);
     if !record.existed || (hash != record.modified && record.previous.as_ref() != Some(&hash)) {
-        return Err("Журнал не соответствует текущему файлу; исходная копия не применена".into());
+        return Err(
+            "The log does not match the current file; the original copy is not applied".into(),
+        );
     }
     Ok(Some(original_bytes(path, &record)?))
 }
@@ -302,7 +296,7 @@ fn archive_record(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let archive = directory(path)?.join(format!("{}.record.json", digest(bytes)));
     match read_optional(&archive)? {
         Some(existing) if existing == bytes => Ok(()),
-        Some(_) => Err("Архив журнала повреждён".into()),
+        Some(_) => Err("Journal archive damaged.".into()),
         None => guarded_write_file(&archive, None, Some(bytes)),
     }
 }
@@ -318,21 +312,20 @@ pub fn retire(path: &Path, expected: Option<&[u8]>) -> Result<(), String> {
     // right before the active record is removed.
     archive_record(path, &record_bytes)?;
     if read_optional(path)?.as_deref() != expected {
-        return Err("Файл обновлён во время завершения отката; журнал сохранён".into());
+        return Err("File updated at the time of completion of rollback; log saved".into());
     }
     guarded_write_file(&record_path, Some(&record_bytes), None)
 }
 
 fn parse_record(bytes: &[u8]) -> Result<Record, String> {
-    let record: Record =
-        serde_json::from_slice(bytes).map_err(|e| format!("Журнал повреждён: {e}"))?;
+    let record: Record = serde_json::from_slice(bytes).map_err(|e| format!("Log damaged: {e}"))?;
     if record.schema != 1
         || [&record.original, &record.modified]
             .into_iter()
             .chain(record.previous.iter())
             .any(|s| s.len() != 64 || !s.bytes().all(|b| b.is_ascii_hexdigit()))
     {
-        return Err("Неподдерживаемый журнал backup".into());
+        return Err("Unsupported backup journal".into());
     }
     Ok(record)
 }
@@ -356,7 +349,7 @@ pub fn verify_recorded_file(path: &Path) -> Result<bool, String> {
         Ok(true)
     } else {
         Err(format!(
-            "{} изменён после настройки; пользовательские изменения сохранены",
+            "{} changed after setting up; user changes saved",
             path.display()
         ))
     }
@@ -366,7 +359,7 @@ pub fn verify_recorded_file(path: &Path) -> Result<bool, String> {
 /// archive, not an active patch record: another rollback must not reapply it.
 pub fn archive_legacy(path: &Path, bytes: &[u8]) -> Result<PathBuf, String> {
     if read_optional(path)?.as_deref() != Some(bytes) {
-        return Err("Настройки изменились; очистка отменена".into());
+        return Err("Settings changed; cleanup cancelled".into());
     }
     let dir = directory(path)?;
     ensure_directory(path, &dir)?;
@@ -375,7 +368,7 @@ pub fn archive_legacy(path: &Path, bytes: &[u8]) -> Result<PathBuf, String> {
         guarded_write_file(&backup, None, Some(bytes))?;
     }
     if fs::read(&backup).map_err(|e| e.to_string())? != bytes {
-        return Err("Архив старых настроек повреждён; очистка отменена".into());
+        return Err("Archive of old settings damaged; cleanup cancelled".into());
     }
     Ok(backup)
 }
@@ -401,7 +394,9 @@ fn restore_with(path: &Path, before_commit: impl FnOnce()) -> Result<bool, Strin
         .as_ref()
         .is_some_and(|hash| *hash == record.modified || record.previous.as_ref() == Some(hash))
     {
-        return Err("Файл обновлён/отредактирован после патча; старая копия не применена".into());
+        return Err(
+            "The file was updated or edited after patching. The older copy was left unused.".into(),
+        );
     }
     let backup = original_bytes(path, &record)?;
     let after = record.existed.then_some(backup.as_slice());
@@ -429,7 +424,7 @@ mod tests {
 
         fs::write(&backup, b"damaged").unwrap();
         let error = apply(&p, Some(b"stock"), b"patched", "cli").unwrap_err();
-        assert!(error.contains("Повреждена резервная копия"), "{error}");
+        assert!(error.contains("Corrupted backup"), "{error}");
         assert_eq!(fs::read(&p).unwrap(), b"stock");
     }
     #[test]

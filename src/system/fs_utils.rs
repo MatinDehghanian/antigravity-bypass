@@ -6,12 +6,18 @@ pub fn robust_write_file(path: &Path, data: &[u8]) -> Result<(), String> {
     temp.persist(path).map_err(|e| {
         let holders = super::file_lock::holders(&[path.to_path_buf()]).unwrap_or_default();
         let action = if holders.is_empty() {
-            "Проверьте права на файл, атрибут «только чтение» и защиту антивируса".to_string()
-        } else { format!("Файл используется: {}. Сохраните работу, закройте эти приложения и повторите откат", holders.join(", ")) };
+            "Check file rights, read-only attribute, and antivirus protection".to_string()
+        } else {
+            format!(
+                "File used: {}. Save work, close these applications and repeat rollback",
+                holders.join(", ")
+            )
+        };
         format!(
-            "Атомарная замена {} не удалась: {}. {}",
+            "Atomic replacement of {} failed: {}. {}",
             path.display(),
-            e.error, action
+            e.error,
+            action
         )
     })?;
     Ok(())
@@ -28,12 +34,12 @@ pub(super) fn prepared_file_in(
     directory: &Path,
 ) -> Result<tempfile::NamedTempFile, String> {
     let mut temp = tempfile::NamedTempFile::new_in(directory)
-        .map_err(|e| format!("Временный файл в {}: {e}", directory.display()))?;
+        .map_err(|e| format!("Temporary file in {}: {e}", directory.display()))?;
     temp.write_all(data).map_err(|e| e.to_string())?;
     match fs::symlink_metadata(path) {
         Ok(metadata) => {
             if !metadata.is_file() || metadata.file_type().is_symlink() {
-                return Err("Цель записи не является обычным файлом".into());
+                return Err("The purpose of the recording is not an ordinary file.".into());
             }
             temp.as_file()
                 .set_permissions(metadata.permissions())
@@ -81,7 +87,7 @@ fn match_owner(file: &fs::File, owner: &fs::Metadata) -> Result<(), String> {
         && unsafe { libc::fchown(file.as_raw_fd(), owner.uid(), owner.gid()) } != 0
     {
         return Err(format!(
-            "Не сохранить владельца: {}",
+            "Do not keep the owner: {}",
             std::io::Error::last_os_error()
         ));
     }
@@ -139,7 +145,7 @@ fn apply_directory_owner(path: &Path, uid: u32, gid: u32) -> Result<(), String> 
         && unsafe { libc::fchown(file.as_raw_fd(), uid, gid) } != 0
     {
         return Err(format!(
-            "Не сохранить владельца: {}",
+            "Do not keep the owner: {}",
             std::io::Error::last_os_error()
         ));
     }
@@ -153,8 +159,8 @@ pub(super) fn inherit_directory_owner(path: &Path) -> Result<(), String> {
         if let Some((uid, gid)) = invoking_non_root_owner(path) {
             return apply_directory_owner(path, uid, gid);
         }
-        let metadata = fs::metadata(path.parent().ok_or("Нет родителя каталога")?)
-            .map_err(|e| e.to_string())?;
+        let metadata =
+            fs::metadata(path.parent().ok_or("No catalog parent.")?).map_err(|e| e.to_string())?;
         let file = fs::OpenOptions::new()
             .read(true)
             .custom_flags(libc::O_NOFOLLOW | libc::O_DIRECTORY)
@@ -196,7 +202,7 @@ pub(crate) fn create_private_directory(path: &Path) -> Result<(), String> {
                     repair_existing_directory_owner(path, &meta)?;
                     Ok(())
                 }
-                _ => Err("Каталог backup не является обычным каталогом".into()),
+                _ => Err("A backup directory is not a regular directory.".into()),
             }
         }
         Err(error) => Err(format!("Backup: {error}")),
@@ -233,7 +239,7 @@ pub fn post_write_hook(path: &Path) -> Result<(), String> {
                     .map_err(|e| e.to_string())?;
             if !verify.status.success() {
                 return Err(format!(
-                    "Проверка подписи службы: {}",
+                    "Signature verification service: {}",
                     String::from_utf8_lossy(&verify.stderr).trim()
                 ));
             }

@@ -669,7 +669,7 @@ fn summarize_proxy_environment(
                     ProxyTarget::Loopback(port) => {
                         let reachable = probe(port);
                         if !reachable {
-                            dead_labels.push(format!("системный прокси 127.0.0.1:{port}"));
+                            dead_labels.push(format!("System proxy 127.0.0.1:{port}"));
                         }
                         entries.push(json!({
                             "loopback": true,

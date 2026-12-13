@@ -164,10 +164,10 @@ fn start_explorer_helper(exe: &Path, args: &[&OsStr]) -> Result<(), String> {
     let wide =
         privilege::windows_arguments(args.iter().map(|arg| arg.encode_wide().collect()).collect());
     let args = String::from_utf16(&wide[..wide.len() - 1])
-        .map_err(|_| "Не удалось передать путь в Explorer")?;
+        .map_err(|_| "Could not pass the path to Explorer")?;
     let exe = exe
         .to_str()
-        .ok_or("Путь к утилите не поддерживается Explorer")?;
+        .ok_or("The path to the utility is not supported by Explorer")?;
     let script = format!(
         r#"
 $ErrorActionPreference = 'Stop'
@@ -186,7 +186,7 @@ $desktop.Document.Application.ShellExecute({}, {}, '', 'open', 0)
     if output.status.success() {
         Ok(())
     } else {
-        Err("Explorer не смог запустить CONNECT в сеансе пользователя".into())
+        Err("Explorer failed to launch CONNECT in a user session".into())
     }
 }
 
@@ -199,7 +199,7 @@ pub fn remove_retired_browser_profile() {
     let profile = directory.join("connect-chrome");
     if profile.exists() {
         if let Err(error) = fs::remove_dir_all(&profile) {
-            crate::net::relay::log_event(&format!("Старый профиль Chrome не удалён: {error}"));
+            crate::net::relay::log_event(&format!("Old Chrome profile not deleted: {error}"));
         }
     }
     let _ = fs::remove_file(directory.join("connect-browser.lock"));
@@ -251,7 +251,7 @@ fn launch_in_session(kind: &str, installed: bool) -> Result<DesktopLaunch, Strin
             Err(error) => return Err(error.to_string()),
         }
         if Instant::now() >= deadline {
-            return Err("Запуск CONNECT в сеансе пользователя не подтвердился".into());
+            return Err("Launch of CONNECT in the user session is not confirmed".into());
         }
         std::thread::sleep(Duration::from_millis(50));
     }
@@ -259,15 +259,15 @@ fn launch_in_session(kind: &str, installed: bool) -> Result<DesktopLaunch, Strin
 
 /// The Antigravity App or IDE, started with the local proxy.
 fn start() -> Result<LaunchedApp, String> {
-    let executable = desktop_app().ok_or("Antigravity App или IDE не найдены")?;
+    let executable = desktop_app().ok_or("Antigravity App or IDE not found")?;
     if !super::file_lock::running_applications(std::slice::from_ref(&executable))?.is_empty() {
-        return Err("Закройте открытый Antigravity перед запуском через CONNECT".into());
+        return Err("Close Open Antigravity before Launching via Connect".into());
     }
     let vpn_fallback = windows_connect::fallback_available();
     if vpn_fallback {
         windows_connect::verify_fallback(crate::net::provider::DAILY_CLOUD_CODE)?;
     }
-    let port = windows_connect::listen(false).map_err(|e| format!("Локальный CONNECT: {e}"))?;
+    let port = windows_connect::listen(false).map_err(|e| format!("Local Connett: {e}"))?;
     let mut command = Command::new(&executable);
     if let Some(directory) = executable.parent() {
         command.current_dir(directory);
@@ -300,7 +300,7 @@ fn start() -> Result<LaunchedApp, String> {
         job: assigned_job,
     };
     if exited_early && !launched.has_active_processes() {
-        return Err("Клиент завершил запуск, проверьте уже открытые экземпляры".into());
+        return Err("The client has completed the launch, check the already opened copies.".into());
     }
     Ok(launched)
 }
@@ -310,15 +310,15 @@ pub fn run(args: &[OsString]) -> Result<(), String> {
         [kind] => (kind, None),
         [kind, sid, receipt] => {
             if sid != OsStr::new(&user_context::profile_sid()?) {
-                return Err("CONNECT запущен в другом профиле Windows".into());
+                return Err("CONNECT Launched in Another Windows Profile".into());
             }
             let receipt = Path::new(receipt);
             if !receipt.parent().is_some_and(Path::is_dir) {
-                return Err("Ожидание запуска CONNECT уже завершилось".into());
+                return Err("The launch of CONNECT is now over.".into());
             }
             (kind, Some(receipt))
         }
-        _ => return Err("Использование: --connect-launch app".into()),
+        _ => return Err("Use: --connect-launch app".into()),
     };
     let previously_enabled = windows_connect::enabled();
     // When Explorer itself runs with the user's only (unfiltered) admin token,
@@ -327,9 +327,9 @@ pub fn run(args: &[OsString]) -> Result<(), String> {
     let blocked_by_elevation =
         privilege::is_admin() && !(receipt.is_some() && unfiltered_admin_session());
     let started = if blocked_by_elevation {
-        Err("CONNECT запустился с правами администратора. Нужен обычный пользовательский сеанс Windows.".into())
+        Err("CONNECT started with administrator privileges. You need a regular Windows user session.".into())
     } else if receipt.is_none() && !previously_enabled {
-        Err("Сначала включите CONNECT через пункт [1] утилиты".into())
+        Err("First, enable CONNECT through [1] Utilities.".into())
     } else if kind == "app" {
         if receipt.is_some() {
             windows_connect::enable().and_then(|()| start())
@@ -337,7 +337,7 @@ pub fn run(args: &[OsString]) -> Result<(), String> {
             start()
         }
     } else {
-        Err("Использование: --connect-launch app".into())
+        Err("Use: --connect-launch app".into())
     };
     if let Some(receipt) = receipt {
         if started.is_err() && !previously_enabled && !blocked_by_elevation {
@@ -349,7 +349,9 @@ pub fn run(args: &[OsString]) -> Result<(), String> {
             Err(error) => format!("error: {error}\n"),
         };
         if let Err(error) = super::fs_utils::robust_write_file(receipt, message.as_bytes()) {
-            crate::net::relay::log_event(&format!("Подтверждение запуска CONNECT: {error}"));
+            crate::net::relay::log_event(&format!(
+                "Confirmation of the launch of CONNECT: {error}"
+            ));
         }
     }
     started?.wait_until_tree_exits()?;

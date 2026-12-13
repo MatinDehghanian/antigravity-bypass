@@ -12,7 +12,7 @@ pub fn preflight(directory: &Path, domains: &[&str]) -> Result<(), String> {
         let path = directory.join(domain.trim_start_matches('.'));
         match fs::metadata(&path) {
             Ok(_) if !crate::system::journal::verify_recorded_file(&path)? => {
-                return Err(format!("Уже существует DNS-настройка {}. Файл сохранён; устраните конфликт перед включением обхода.", path.display()));
+                return Err(format!("DNS settings already exist at {}. Resolve the conflict before enabling the bypass.", path.display()));
             }
             Ok(_) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -27,20 +27,20 @@ fn normalized_rules(rules: &[(String, String)]) -> Result<BTreeMap<String, Strin
     for (domain, servers) in rules {
         let domain = domain.trim_start_matches('.').to_ascii_lowercase();
         if domain.is_empty() || domain.contains(['/', '\\']) || domain == ".." {
-            return Err("Некорректное имя DNS-домена".into());
+            return Err("Incorrect DNS domain name".into());
         }
         if servers.is_empty()
             || servers
                 .split(';')
                 .any(|s| s.parse::<std::net::IpAddr>().is_err())
         {
-            return Err(format!("Некорректный DNS-сервер для {domain}"));
+            return Err(format!("Incorrect DNS server for {domain}"));
         }
         if normalized
             .insert(domain.clone(), servers.clone())
             .is_some_and(|old| old != *servers)
         {
-            return Err(format!("Разные DNS-серверы для {domain}"));
+            return Err(format!("Different DNS servers for {domain}"));
         }
     }
     Ok(normalized)
@@ -62,7 +62,7 @@ pub fn prepare(
 fn build_resolver_content(domain: &str, servers: &str) -> Result<String, String> {
     let mut content = format!("{MARKER}\ndomain {domain}\n");
     for server in servers.split(';').filter(|s| !s.is_empty()) {
-        let ip: std::net::IpAddr = server.parse().map_err(|_| "Некорректный DNS-сервер")?;
+        let ip: std::net::IpAddr = server.parse().map_err(|_| "Incorrect DNS server")?;
         content.push_str(&format!("nameserver {ip}\n"));
     }
     // The local worker may need the complete HTTPS DNS deadline before a
@@ -147,7 +147,7 @@ fn apply_with(
             return match rollback_applied(applied) {
                 Ok(()) => Err(error),
                 Err(rollback_error) => Err(format!(
-                    "{error}. Не удалось откатить /etc/resolver: {rollback_error}"
+                    "{error}. Could not roll back /etc/resolver: {rollback_error}"
                 )),
             };
         }
@@ -170,7 +170,7 @@ pub fn remove(directory: &Path, domains: &[&str]) -> Vec<String> {
         match crate::system::journal::restore(&path) {
             Ok(false) if fs::read_to_string(&path).is_ok_and(|s| s.contains(MARKER)) => errors
                 .push(format!(
-                    "{}: старый resolver без backup сохранён",
+                    "{}: Old resolver without backup saved",
                     path.display()
                 )),
             Err(error) => errors.push(format!("{}: {error}", path.display())),
@@ -343,7 +343,10 @@ mod tests {
         assert!(err.contains("injected failure"), "{err}");
 
         // Existing managed file is restored byte-for-byte and remains journal-valid.
-        assert_eq!(fs::read(dir.path().join("a.example.test")).unwrap(), original_a);
+        assert_eq!(
+            fs::read(dir.path().join("a.example.test")).unwrap(),
+            original_a
+        );
         assert!(
             crate::system::journal::verify_recorded_file(&dir.path().join("a.example.test"))
                 .unwrap()

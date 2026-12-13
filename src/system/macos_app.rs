@@ -43,7 +43,7 @@ pub(crate) fn unapproved_quarantine_flags(value: &[u8]) -> Option<String> {
 
 fn format_unapproved_quarantine_error(app: &Path, raw_flags: &str) -> String {
     format!(
-        "Приложение {} ещё не открывалось после загрузки (com.apple.quarantine: {raw_flags}). Сначала один раз откройте Antigravity, закройте ⌘Q и повторите настройку.",
+        "{} has not been opened since downloading (com.apple.quarantine: {raw_flags}). Open Antigravity once, quit with ⌘Q, and retry setup.",
         app.display()
     )
 }
@@ -68,7 +68,7 @@ fn check_unapproved_quarantine_with(
 fn read_quarantine_xattr(path: &Path) -> Result<Option<Vec<u8>>, String> {
     const MAX_XATTR_LEN: usize = 4096;
     let c_path = CString::new(path.as_os_str().as_bytes())
-        .map_err(|_| "Некорректный путь приложения".to_string())?;
+        .map_err(|_| "The incorrect path of the application".to_string())?;
     let name = c"com.apple.quarantine".as_ptr();
     for _ in 0..3 {
         let needed = unsafe {
@@ -90,7 +90,7 @@ fn read_quarantine_xattr(path: &Path) -> Result<Option<Vec<u8>>, String> {
                 return Ok(None);
             }
             return Err(format!(
-                "Проверка com.apple.quarantine для {}: {err}",
+                "Test com.apple.quarantine for {}: {err}",
                 path.display()
             ));
         }
@@ -121,7 +121,7 @@ fn read_quarantine_xattr(path: &Path) -> Result<Option<Vec<u8>>, String> {
                 return Ok(None);
             }
             return Err(format!(
-                "Чтение com.apple.quarantine для {}: {err}",
+                "Read com.apple.quarantine for {}: {err}",
                 path.display()
             ));
         }
@@ -166,11 +166,11 @@ pub(crate) fn check_write_access(path: &Path) -> Result<(), String> {
         .map_err(|error| {
             if error.raw_os_error() == Some(libc::EPERM) {
                 format!(
-                    "Защита «Управление приложениями» запретила запись в {}: {error}",
+                    "App Management blocked changes to {}: {error}",
                     path.display()
                 )
             } else {
-                format!("Проверка записи в {}: {error}", path.display())
+                format!("Check the entry in {}: {error}", path.display())
             }
         })
 }
@@ -210,9 +210,9 @@ pub(crate) fn transactions(app: &Path) -> PathBuf {
 pub(crate) fn transaction_directory_exists(directory: &Path) -> Result<bool, String> {
     match fs::symlink_metadata(directory) {
         Ok(metadata) if metadata.is_dir() => Ok(true),
-        Ok(_) => Err("Каталог подготовки не является обычным каталогом".into()),
+        Ok(_) => Err("A training directory is not a regular directory.".into()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
-        Err(error) => Err(format!("Каталог подготовки: {error}")),
+        Err(error) => Err(format!("Training Catalogue: {error}")),
     }
 }
 
@@ -222,11 +222,11 @@ pub(super) fn create_transactions(app: &Path, path: &Path) -> Result<PathBuf, St
     let volume = |path: &Path| fs::metadata(path).map(|metadata| metadata.dev());
     let target_volume = volume(parent(path)).map_err(|error| error.to_string())?;
     if volume(parent(app)).map_err(|error| error.to_string())? != target_volume {
-        return Err("Рядом с приложением нет каталога для атомарной замены на томе файла".into());
+        return Err("Next to the application there is no directory for atomic replacement on the file volume".into());
     }
     super::fs_utils::create_private_directory(&directory)?;
     if volume(&directory).map_err(|error| error.to_string())? != target_volume {
-        return Err("Каталог подготовки находится на другом томе; файл сохранён".into());
+        return Err("The preparation directory is on another volume; the file is saved".into());
     }
     Ok(directory)
 }
@@ -246,7 +246,7 @@ pub(super) fn rename_exclusive(from: &Path, to: &Path) -> io::Result<()> {
 /// archive (`recovered-*`) that now holds it as `original`.
 #[cfg(target_os = "macos")]
 pub(super) fn archive_legacy(path: &Path, source: &Path) -> Result<PathBuf, String> {
-    let app = bundle(path).ok_or("Не найден бандл для переноса служебных файлов")?;
+    let app = bundle(path).ok_or("Not found bundle for transferring service files")?;
     let directory = create_transactions(app, path)?;
     let archive = tempfile::Builder::new()
         .prefix("recovered-")
@@ -341,14 +341,8 @@ mod tests {
             ),
             None
         );
-        assert_eq!(
-            unapproved_quarantine_flags(b"00c1;65f1a2b3;Safari;"),
-            None
-        );
-        assert_eq!(
-            unapproved_quarantine_flags(b"0040;65f1a2b3;Finder;"),
-            None
-        );
+        assert_eq!(unapproved_quarantine_flags(b"00c1;65f1a2b3;Safari;"), None);
+        assert_eq!(unapproved_quarantine_flags(b"0040;65f1a2b3;Finder;"), None);
 
         // Empty, cleared (0000), or malformed -> not flagged as unapproved.
         assert_eq!(unapproved_quarantine_flags(b""), None);
@@ -360,7 +354,8 @@ mod tests {
 
     #[test]
     fn check_unapproved_quarantine_targets_outer_bundle_and_returns_actionable_error() {
-        let target = Path::new("/Applications/Antigravity.app/Contents/Resources/bin/language_server");
+        let target =
+            Path::new("/Applications/Antigravity.app/Contents/Resources/bin/language_server");
         let mut queried = None;
         let err = check_unapproved_quarantine_with(target, |app| {
             queried = Some(app.to_path_buf());
@@ -372,7 +367,7 @@ mod tests {
             Some(Path::new("/Applications/Antigravity.app"))
         );
         assert!(
-            err.contains("Сначала один раз откройте Antigravity, закройте ⌘Q и повторите настройку"),
+            err.contains("Open Antigravity once, quit with ⌘Q, and retry setup."),
             "{err}"
         );
         assert!(err.contains("0181"), "{err}");
@@ -388,11 +383,13 @@ mod tests {
 
         // Standalone non-bundle binaries are ignored without invoking xattr read.
         let mut called = false;
-        assert!(check_unapproved_quarantine_with(Path::new("/usr/local/bin/agy"), |_| {
-            called = true;
-            Ok(Some(b"0181;65f1a2b3;curl;".to_vec()))
-        })
-        .is_ok());
+        assert!(
+            check_unapproved_quarantine_with(Path::new("/usr/local/bin/agy"), |_| {
+                called = true;
+                Ok(Some(b"0181;65f1a2b3;curl;".to_vec()))
+            })
+            .is_ok()
+        );
         assert!(!called);
     }
 

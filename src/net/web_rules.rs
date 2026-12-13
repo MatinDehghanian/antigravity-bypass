@@ -57,9 +57,9 @@ fn load_at(path: &Path) -> Result<Option<SavedRules>, String> {
     match std::fs::read(path) {
         Ok(bytes) => serde_json::from_slice(&bytes)
             .map(Some)
-            .map_err(|error| format!("Сохранённые правила DNS: {error}")),
+            .map_err(|error| format!("Saved DNS rules: {error}")),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(format!("Сохранённые правила DNS: {error}")),
+        Err(error) => Err(format!("Saved DNS rules: {error}")),
     }
 }
 
@@ -75,7 +75,7 @@ pub(super) fn forget() -> Result<(), String> {
     match std::fs::remove_file(path()) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(format!("Сохранённые правила DNS: {error}")),
+        Err(error) => Err(format!("Saved DNS rules: {error}")),
     }
 }
 
@@ -141,9 +141,9 @@ pub(super) fn follow_network() -> Result<Follow, String> {
     saved.switched_at_ms = Some(super::route_health::now_ms());
     save(&saved)?;
     relay::log_event(if via_relay {
-        "Локальный DNS снова доступен (VPN выключен): Gemini и AI Studio в браузере идут через обход"
+        "Local DNS is available again (VPN is off): Gemini and AI Studio in the browser go through the bypass"
     } else {
-        "Локальный DNS недоступен (VPN включён): Gemini и AI Studio в браузере переданы VPN"
+        "Local DNS Unavailable (VPN enabled): Gemini and AI Studio in the browser transferred VPN"
     });
     Ok(Follow::Settled)
 }

@@ -196,9 +196,12 @@ fn event_summary(line: &str) -> Option<Value> {
         "route_changed_after_failure"
     } else if message.starts_with("rank periodic ") {
         "route_refreshed"
-    } else if message.starts_with("Региональный отказ: ") {
+    } else if message.starts_with("Regional refusal: ")
+        || message.starts_with("Региональный отказ: ")
+    {
         "region_refusal"
-    } else if message.starts_with("Повторный выбор маршрута не завершён:")
+    } else if message.starts_with("Route refresh failed:")
+        || message.starts_with("Повторный выбор маршрута не завершён:")
     {
         "route_refresh_failed"
     } else {
@@ -769,7 +772,7 @@ fn write_report(directory: &Path, report: &Value) -> Result<PathBuf, String> {
         .prefix("antigravity-diagnostics-")
         .suffix(".json")
         .tempfile_in(directory)
-        .map_err(|e| format!("Не создать отчёт: {e}"))?;
+        .map_err(|e| format!("Do not create a report: {e}"))?;
     serde_json::to_writer_pretty(&mut file, report).map_err(|e| e.to_string())?;
     file.write_all(b"\n")
         .and_then(|_| file.as_file().sync_all())
@@ -989,14 +992,14 @@ fn save_to_default_directories(candidates: &[PathBuf], report: &Value) -> Result
             Err(err) => last_error = Some(err),
         }
     }
-    Err(last_error.unwrap_or_else(|| "Не найден доступный каталог для сохранения отчёта".into()))
+    Err(last_error.unwrap_or_else(|| "No available catalogue to save the report".into()))
 }
 
 pub fn save_with_report(directory: Option<&Path>, report: &Value) -> Result<PathBuf, String> {
     if let Some(path) = directory {
         // A supplied destination must exist; do not silently create a mistyped tree.
         if !path.is_dir() {
-            return Err("Каталог для отчёта не существует".into());
+            return Err("There is no catalogue for the report.".into());
         }
         let directory = fs::canonicalize(path).map_err(|e| e.to_string())?;
         return write_report(&directory, report);
@@ -1050,8 +1053,17 @@ mod tests {
         let report = json!({"config": config_summary(&config),
             "error": connection(net::health::ConnReport { host: net::provider::NRPT_AGENT[0].into(),
                 error: Some("TLS: SECRET_TOKEN /SECRET_USER".into()), ..Default::default() }),
-            "event": event_summary("[123] Повторный выбор маршрута не завершён: SECRET_TOKEN")});
+            "event": event_summary("[123] Route refresh failed: SECRET_TOKEN")});
         assert!(!report.to_string().contains("SECRET"));
+        for message in [
+            "[123] Route refresh failed: SECRET_TOKEN",
+            "[123] Повторный выбор маршрута не завершён: SECRET_TOKEN",
+        ] {
+            assert_eq!(
+                event_summary(message).unwrap()["kind"],
+                "route_refresh_failed"
+            );
+        }
         assert!(event_summary("[123] DNS servers: config: SECRET_TOKEN").is_none());
         assert_eq!(report["error"]["error_stage"], "tls_or_certificate");
         assert!(version_text("1.2.3\nSECRET").is_none());
@@ -1388,7 +1400,8 @@ mod tests {
     }
 
     #[test]
-    fn manual_paths_summary_detects_self_binary_without_leaking_paths_and_default_save_falls_back() {
+    fn manual_paths_summary_detects_self_binary_without_leaking_paths_and_default_save_falls_back()
+    {
         let dir = tempfile::tempdir().unwrap();
         let settings = dir.path().join("manual-installations.json");
         assert_eq!(
@@ -1396,7 +1409,10 @@ mod tests {
             json!({"status": "ok", "count": 0, "self_binary_saved": false})
         );
 
-        let fake_self = dir.path().join("SECRET_USER").join("antigravity-bypass-windows.exe");
+        let fake_self = dir
+            .path()
+            .join("SECRET_USER")
+            .join("antigravity-bypass-windows.exe");
         let fake_ide = dir.path().join("SECRET_USER").join("Antigravity IDE");
         fs::write(
             &settings,

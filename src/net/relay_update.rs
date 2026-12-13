@@ -119,7 +119,7 @@ pub(super) fn finish_staging<T>(
     staged.map_err(|error| match rollback() {
         Ok(()) => error,
         Err(rollback_error) => {
-            format!("{error}. Не удалось полностью восстановить релей: {rollback_error}")
+            format!("{error}. Failed to fully recover relays: {rollback_error}")
         }
     })
 }

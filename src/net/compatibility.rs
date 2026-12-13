@@ -7,9 +7,9 @@
 #[cfg(any(windows, test))]
 use super::rank::RankedHost;
 use std::collections::{BTreeMap, BTreeSet};
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 #[cfg(any(windows, test))]
 use std::net::ToSocketAddrs;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 #[cfg(any(windows, test))]
 use std::sync::{mpsc, Arc};
 use std::time::Duration;
@@ -41,7 +41,7 @@ pub fn verify_agent_pins(required: &[String], ranked: &[RankedHost]) -> Result<(
             (host, 443)
                 .to_socket_addrs()
                 .map(|addrs| addrs.collect())
-                .map_err(|e| format!("системное разрешение имени: {e}"))
+                .map_err(|e| format!("System name resolution: {e}"))
         },
         |addr, host| super::health::probe_ip(addr, host).map(|_| ()),
         DNS_BUDGET,
@@ -63,7 +63,9 @@ fn selected_pins(
             continue;
         }
         if !super::provider::NRPT_AGENT.contains(&host.as_str()) {
-            errors.push(format!("{host}: имя не входит в домены Antigravity"));
+            errors.push(format!(
+                "{host}: the name is not included in the domains Antigravity"
+            ));
             continue;
         }
         let leaders: BTreeSet<_> = ranked
@@ -74,18 +76,16 @@ fn selected_pins(
         match leaders.len() {
             1 => pins.push((host, *leaders.first().unwrap())),
             0 => errors.push(format!(
-                "{host}: нет проверенного IPv4 для hosts; правило другого приложения сохранено"
+                "{host}: no verified IPv4 for hosts; other application rule saved"
             )),
-            _ => errors.push(format!(
-                "{host}: неоднозначный адрес в проверенном рейтинге"
-            )),
+            _ => errors.push(format!("{host}: Ambiguous address in a verified rating")),
         }
     }
     if errors.is_empty() {
         Ok(pins)
     } else {
         Err(format!(
-            "Совместимость через hosts не подтверждена: {}",
+            "Compatibility with hosts not confirmed: {}",
             errors.join("; ")
         ))
     }
@@ -98,7 +98,7 @@ fn verify_resolved(host: &str, selected: Ipv4Addr, addresses: &[SocketAddr]) -> 
         return Ok(());
     }
     let returned = if actual.is_empty() {
-        "нет адресов".to_string()
+        "no addresses".to_string()
     } else {
         actual
             .iter()
@@ -107,7 +107,7 @@ fn verify_resolved(host: &str, selected: Ipv4Addr, addresses: &[SocketAddr]) -> 
             .join(", ")
     };
     Err(format!(
-        "{host}: системный DNS вернул {returned}; ожидался только IPv4 {selected}. Проверьте записи hosts и DNS другого обхода"
+        "{host}: System DNS returned {returned}; expected only IPv4 {selected}."
     ))
 }
 
@@ -128,13 +128,13 @@ fn verify_with(
     collect_results(run_checks(
         pins,
         dns_budget,
-        "системный DNS: срок проверки истёк",
+        "System DNS: check timed out",
         move |host, ip| verify_resolved(host, ip, &resolve(host)?),
     ))?;
     collect_results(run_checks(
         pins,
         http_budget,
-        "TLS/HTTP: срок проверки истёк",
+        "TLS/HTTP: check timed out",
         move |host, ip| probe((ip, 443).into(), host),
     ))
 }
@@ -163,10 +163,7 @@ fn run_checks(
                 let _ = tx.send((host, result));
             })
         {
-            results.insert(
-                failed_host,
-                Err(format!("не удалось запустить проверку: {error}")),
-            );
+            results.insert(failed_host, Err(format!("Failed to run the test: {error}")));
         }
     }
     drop(tx);
@@ -178,7 +175,7 @@ fn run_checks(
             }
             Err(mpsc::RecvTimeoutError::Timeout) => break,
             Err(mpsc::RecvTimeoutError::Disconnected) => {
-                unfinished = "проверка прервана";
+                unfinished = "check-up interrupted";
                 break;
             }
         }
@@ -213,7 +210,7 @@ fn collect_results(results: Vec<(String, Result<(), String>)>) -> Result<(), Str
         Ok(())
     } else {
         Err(format!(
-            "Совместимость через hosts не подтверждена: {}. Чужие настройки сохранены",
+            "Compatibility through hosts not confirmed: {}",
             errors.join("; ")
         ))
     }
@@ -316,15 +313,15 @@ pub mod local_proxy {
 
         pub fn ui_description(&self) -> String {
             let where_text = match self.source {
-                ProxySettingSource::ProcessEnv => format!("переменная окружения {}", self.key),
+                ProxySettingSource::ProcessEnv => format!("environment variable {}", self.key),
                 ProxySettingSource::WindowsUserEnv => {
-                    format!("пользовательская переменная Windows {}", self.key)
+                    format!("Windows user variable {}", self.key)
                 }
                 ProxySettingSource::WindowsSystemEnv => {
-                    format!("системная переменная Windows {}", self.key)
+                    format!("System variable of Windows {}", self.key)
                 }
                 ProxySettingSource::WindowsWinInet => {
-                    "системный прокси Windows (WinINET ProxyServer)".into()
+                    "Windows System Proxy (WinINET ProxyServer)".into()
                 }
                 ProxySettingSource::IdeSettingsJson => {
                     let product = self.product.as_deref().unwrap_or("IDE");
@@ -336,7 +333,7 @@ pub mod local_proxy {
                 }
             };
             format!(
-                "Мёртвый локальный прокси {} → {} (соединение отклонено)",
+                "Dead local proxy {} → {} (connection denied)",
                 where_text, self.target
             )
         }
@@ -564,10 +561,7 @@ pub mod local_proxy {
                     &mut len,
                 )
             };
-            if code != 0
-                || len == 0
-                || len > 64 * 1024
-                || (kind != REG_SZ && kind != REG_EXPAND_SZ)
+            if code != 0 || len == 0 || len > 64 * 1024 || (kind != REG_SZ && kind != REG_EXPAND_SZ)
             {
                 return None;
             }
@@ -679,7 +673,7 @@ pub mod local_proxy {
                 crate::system::user_context::environment_key()
             };
             let Some(key) = open(root, &subkey, KEY_READ | KEY_SET_VALUE) else {
-                return Err(format!("Нет прав на изменение реестра для {name}"));
+                return Err(format!("No Registry Change Rights for {name}"));
             };
             if read_string(&key, name).as_deref() != Some(expected) {
                 return Ok(false);
@@ -689,7 +683,9 @@ pub mod local_proxy {
             if code == 0 {
                 Ok(true)
             } else {
-                Err(format!("Не удалось удалить {name} из реестра (код {code})"))
+                Err(format!(
+                    "Failed to remove {name} from the registry (code {code})"
+                ))
             }
         }
 
@@ -698,7 +694,7 @@ pub mod local_proxy {
         ) -> Result<bool, String> {
             let (root, subkey) = crate::system::user_context::user_registry_key(WININET_PATH);
             let Some(key) = open(root, &subkey, KEY_READ | KEY_SET_VALUE) else {
-                return Err("Нет прав на изменение параметров WinINET".into());
+                return Err("No rights to change WinINET settings".into());
             };
             if read_dword(&key, "ProxyEnable").unwrap_or(0) == 0
                 || read_string(&key, "ProxyServer").as_deref() != Some(expected_server)
@@ -721,7 +717,7 @@ pub mod local_proxy {
                 Ok(true)
             } else {
                 Err(format!(
-                    "Не удалось отключить ProxyEnable в WinINET (код {code})"
+                    "It was not possible to disable ProxyEnable in WinINET (code {code})."
                 ))
             }
         }
@@ -816,7 +812,9 @@ pub mod local_proxy {
     ) -> Result<Option<String>, String> {
         use jsonc_parser::cst::CstRootNode;
         if !ALLOWLISTED_IDE_SETTING_KEYS.contains(&key) {
-            return Err(format!("Ключ {key} не входит в разрешённый список очистки"));
+            return Err(format!(
+                "The {key} key is not included in the authorized cleaning list."
+            ));
         }
         let bom = text.starts_with('\u{feff}');
         let clean = text.trim_start_matches('\u{feff}');
@@ -824,7 +822,7 @@ pub mod local_proxy {
             return Ok(None);
         }
         let parsed = jsonc_parser::parse_to_serde_value(clean, &Default::default())
-            .map_err(|e| format!("settings.json не изменён: {e}"))?;
+            .map_err(|e| format!("settings.json unchanged: {e}"))?;
         let current = parsed
             .as_ref()
             .and_then(|v| v.as_object())
@@ -834,9 +832,9 @@ pub mod local_proxy {
             return Ok(None);
         }
         let root = CstRootNode::parse(clean, &Default::default())
-            .map_err(|e| format!("settings.json не изменён: {e}"))?;
+            .map_err(|e| format!("settings.json unchanged: {e}"))?;
         let Some(object) = root.value().and_then(|v| v.as_object()) else {
-            return Err("settings.json должен быть JSON-объектом".into());
+            return Err("settings.json must be a JSON object.".into());
         };
         let Some(property) = object.get(key) else {
             return Ok(None);
@@ -848,7 +846,7 @@ pub mod local_proxy {
             updated.trim_start_matches('\u{feff}'),
             &Default::default(),
         )
-        .map_err(|e| format!("Проверка обновлённого settings.json: {e}"))?;
+        .map_err(|e| format!("Check the updated settings.json: {e}"))?;
         Ok(Some(updated))
     }
 
@@ -919,7 +917,7 @@ pub mod local_proxy {
             match item.source {
                 ProxySettingSource::ProcessEnv => {
                     skipped.push(format!(
-                        "{}: задана в текущей оболочке/сеансе — перезапустите терминал/IDE после очистки постоянных настроек",
+                        "{}: set in the current shell session. Restart the IDE or terminal after clearing the persistent settings.",
                         item.key
                     ));
                 }
@@ -932,19 +930,20 @@ pub mod local_proxy {
                             &item.key,
                             &item.raw_value,
                         ) {
-                            Ok(true) => cleaned.push(format!(
-                                "Удалена переменная {} ({})",
-                                item.key, item.target
-                            )),
+                            Ok(true) => cleaned
+                                .push(format!("Deleted variable {} ({})", item.key, item.target)),
                             Ok(false) => {
-                                skipped.push(format!("{}: значение уже изменилось", item.key))
+                                skipped.push(format!("{}: The value has changed.", item.key))
                             }
                             Err(err) => skipped.push(err),
                         }
                     }
                     #[cfg(not(windows))]
                     {
-                        skipped.push(format!("{}: очистка реестра Windows недоступна", item.key));
+                        skipped.push(format!(
+                            "{}: Windows Registry Cleanup Not Available",
+                            item.key
+                        ));
                     }
                 }
                 ProxySettingSource::WindowsWinInet => {
@@ -952,30 +951,30 @@ pub mod local_proxy {
                     {
                         match win_proxy_reg::disable_wininet_proxy_if_matches(&item.raw_value) {
                             Ok(true) => cleaned.push(format!(
-                                "Отключён системный прокси Windows WinINET ({})",
+                                "Windows WinINET system proxy ({}) is disabled",
                                 item.target
                             )),
-                            Ok(false) => {
-                                skipped.push("WinINET: прокси уже отключён или изменён".into())
-                            }
+                            Ok(false) => skipped.push(
+                                "WinINET: The proxy has already been disabled or modified".into(),
+                            ),
                             Err(err) => skipped.push(err),
                         }
                     }
                     #[cfg(not(windows))]
                     {
-                        skipped.push("WinINET: недоступно на этой ОС".into());
+                        skipped.push("WinINET: not available on this OS".into());
                     }
                 }
                 ProxySettingSource::IdeSettingsJson => {
                     let Some(path) = item.file_path.as_deref() else {
-                        skipped.push(format!("{}: не указан путь settings.json", item.key));
+                        skipped.push(format!("{}: no path specified for settings.json", item.key));
                         continue;
                     };
                     let text = match std::fs::read_to_string(path) {
                         Ok(t) => t,
                         Err(e) => {
                             skipped.push(format!(
-                                "{}: не прочитать {}: {e}",
+                                "{}: Do not read {}: {e}",
                                 item.key,
                                 path.display()
                             ));
@@ -990,14 +989,14 @@ pub mod local_proxy {
                                 Some(updated.as_bytes()),
                             )?;
                             cleaned.push(format!(
-                                "Удалён ключ {} ({}) из {}",
+                                "{} ({}) key removed from {}",
                                 item.key,
                                 item.target,
                                 path.display()
                             ));
                         }
                         Ok(None) => skipped.push(format!(
-                            "{}: значение уже отсутствует или изменено в {}",
+                            "{}: The value is already missing or changed in {}",
                             item.key,
                             path.display()
                         )),
@@ -1062,7 +1061,7 @@ pub fn detect_zapret() -> ZapretDetection {
 pub fn is_tls_or_eof_error(error: &str) -> bool {
     let lower = error.to_lowercase();
     [
-        "обрыв tls",
+        "tLS connection dropped",
         "route_tls_failed",
         "tls",
         "unexpected eof",
@@ -1088,13 +1087,13 @@ fn format_zapret_warning(error: &str, state: ZapretDetection) -> Option<String> 
         parts.push("winws.exe");
     }
     if state.zapret_service_active {
-        parts.push("служба zapret");
+        parts.push("zapret");
     }
     if state.windivert_service_active {
         parts.push("WinDivert");
     }
     Some(format!(
-        "Обнаружен запущенный zapret ({}): агрессивные пресеты DPI-обхода могут вызывать обрывы TLS/EOF. Добавьте домены Google AI / IP релеев в исключения zapret или временно смените пресет",
+        "Launched zapret ({}): Aggressive DPI bypass presets can cause TLS/EOF. breaks Add Google AI/IP relay domains to zapret exceptions or temporarily change preset",
         parts.join(", ")
     ))
 }
@@ -1127,7 +1126,7 @@ mod tests {
         );
         let error = require_agent_pins(&[one.into(), two.into()], &rank).unwrap_err();
         assert!(error.contains(two), "{error}");
-        assert!(error.contains("нет проверенного IPv4"), "{error}");
+        assert!(error.contains("no verified IPv4"), "{error}");
         assert!(require_agent_pins(&["unrelated.test".into()], &rank).is_err());
         assert!(require_agent_pins(&[], &[]).is_ok());
         assert!(require_agent_pins(
@@ -1246,7 +1245,7 @@ mod tests {
         .unwrap_err();
         release.send(()).unwrap();
         assert!(start.elapsed() < Duration::from_secs(1));
-        assert!(error.contains("срок проверки истёк"), "{error}");
+        assert!(error.contains("check timed out"), "{error}");
     }
 
     #[test]
@@ -1276,7 +1275,7 @@ mod tests {
         for (host, _) in pins {
             assert!(error.contains(&host), "{error}");
         }
-        assert!(error.contains("TLS/HTTP: срок проверки истёк"), "{error}");
+        assert!(error.contains("TLS/HTTP: check timed out"), "{error}");
     }
 
     #[test]
@@ -1351,7 +1350,10 @@ mod tests {
         // Privacy guarantee: safe_summary never leaks passwords, raw URLs, or paths.
         let summary_json = serde_json::to_string(&dead[0].safe_summary()).unwrap();
         assert!(!summary_json.contains("SECRET_PASS"), "{summary_json}");
-        assert!(summary_json.contains(&dead_addr.port().to_string()), "{summary_json}");
+        assert!(
+            summary_json.contains(&dead_addr.port().to_string()),
+            "{summary_json}"
+        );
     }
 
     #[test]
@@ -1393,14 +1395,14 @@ mod tests {
         };
         let inactive = ZapretDetection::default();
 
-        assert!(is_tls_or_eof_error("обрыв TLS при проверке маршрута"));
+        assert!(is_tls_or_eof_error("TLS break during route check"));
         assert!(is_tls_or_eof_error("loadCodeAssist: unexpected EOF"));
-        assert!(!is_tls_or_eof_error("порт 53 занят"));
+        assert!(!is_tls_or_eof_error("port 53 is occupied"));
 
-        let warn = format_zapret_warning("обрыв TLS: unexpected EOF", active).unwrap();
+        let warn = format_zapret_warning("TLS: Unexpected EOF", active).unwrap();
         assert!(warn.contains("winws.exe"), "{warn}");
         assert!(warn.contains("WinDivert"), "{warn}");
-        assert!(format_zapret_warning("порт 53 занят", active).is_none());
-        assert!(format_zapret_warning("обрыв TLS", inactive).is_none());
+        assert!(format_zapret_warning("port 53 is occupied", active).is_none());
+        assert!(format_zapret_warning("cliff", inactive).is_none());
     }
 }

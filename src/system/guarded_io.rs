@@ -52,7 +52,7 @@ fn open_locked(path: &Path) -> Result<fs::File, String> {
     }
     let file = options.open(path).map_err(|e| {
         format!(
-            "Не захватить {} для записи: {e}. Закройте приложение и обновление, затем повторите",
+            "Do not grab {} to write: {e}. Close the application and update, then repeat",
             path.display()
         )
     })?;
@@ -62,14 +62,14 @@ fn open_locked(path: &Path) -> Result<fs::File, String> {
             .file_type()
             .is_symlink()
     {
-        return Err("Цель записи не является обычным файлом".into());
+        return Err("The purpose of the recording is not an ordinary file.".into());
     }
     #[cfg(unix)]
     {
         use std::os::unix::io::AsRawFd;
         if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
             return Err(format!(
-                "Файл занят другой операцией: {}",
+                "The file is occupied by another operation: {}",
                 std::io::Error::last_os_error()
             ));
         }
@@ -85,7 +85,7 @@ fn rename_handle(file: &fs::File, destination: &Path) -> Result<(), String> {
     };
     let absolute = fs::canonicalize(parent(destination))
         .map_err(|e| e.to_string())?
-        .join(destination.file_name().ok_or("Нет имени файла")?);
+        .join(destination.file_name().ok_or("No file name.")?);
     let name: Vec<u16> = absolute.as_os_str().encode_wide().collect();
     // Reserve a terminating UTF-16 NUL too. The Win32 wrapper may normalize
     // the DOS path before handing the length-delimited name to the kernel.
@@ -131,7 +131,7 @@ fn claim(file: &fs::File, path: &Path, destination: &Path) -> Result<(), String>
         let opened = file.metadata().map_err(|e| e.to_string())?;
         let named = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
         if opened.dev() != named.dev() || opened.ino() != named.ino() {
-            return Err("Файл заменён другим процессом; операция отменена".into());
+            return Err("File replaced by another process; operation cancelled".into());
         }
         // An updater can still rename between this check and our rename. The
         // captured pathname is revalidated AFTER the move, before publication.
@@ -181,13 +181,19 @@ fn sync_dir(dir: &Path) -> Result<(), String> {
         Ok(file) => file,
         Err(error) if is_ignorable_dir_sync_error(&error) => return Ok(()),
         Err(error) => {
-            return Err(format!("Синхронизация каталога {}: {error}", dir.display()));
+            return Err(format!(
+                "Synchronization of the directory {}: {error}",
+                dir.display()
+            ));
         }
     };
     match file.sync_all() {
         Ok(()) => Ok(()),
         Err(error) if is_ignorable_dir_sync_error(&error) => Ok(()),
-        Err(error) => Err(format!("Синхронизация каталога {}: {error}", dir.display())),
+        Err(error) => Err(format!(
+            "Synchronization of the directory {}: {error}",
+            dir.display()
+        )),
     }
 }
 
@@ -313,7 +319,7 @@ fn recover_from(
         }
     }
     if pending.len() > 1 {
-        return Err("Несколько незавершённых записей: сохранённые файлы требуют проверки".into());
+        return Err("Multiple Unfinished Records: Saved Files Require Verification".into());
     }
     if let Some(captured) = pending.pop() {
         #[cfg(target_os = "macos")]
@@ -327,12 +333,12 @@ fn recover_from(
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),
             Err(e) => {
                 return Err(format!(
-                    "Восстановите сохранённый файл {}: {e}",
+                    "Could not restore the saved file {}: {e}",
                     captured.display()
                 ))
             }
         }
-        let dir = captured.parent().ok_or("Нет каталога восстановления")?;
+        let dir = captured.parent().ok_or("No recovery catalogue")?;
         mark_finished(dir, b"recovered")?;
         #[cfg(target_os = "macos")]
         if adjacent {
@@ -356,7 +362,7 @@ fn archive_bundle_capture(
     macos_app::check_write_access(if target_exists { path } else { captured })?;
     macos_app::archive_legacy(path, directory)
         .map(|_| ())
-        .map_err(|error| format!("Не удалось вынести журнал восстановления из приложения: {error}"))
+        .map_err(|error| format!("Unable to remove recovery log from the app: {error}"))
 }
 
 pub(super) fn replace(
@@ -403,19 +409,19 @@ fn replace_with(
     hook(Stage::Prepared);
     let Some(expected) = expected else {
         if fs::symlink_metadata(path).is_ok() {
-            return Err("Файл появился после проверки; запись отменена".into());
+            return Err("File appeared after verification; recording cancelled".into());
         }
         if let Some(replacement) = replacement {
             replacement
                 .persist_noclobber(path)
-                .map_err(|e| format!("Файл появился или запись недоступна: {}", e.error))?;
+                .map_err(|e| format!("File Appeared or Unavailable: {}", e.error))?;
             sync_parent_dir(path)?;
         }
         return Ok(());
     };
     let mut source = open_locked(path)?;
     if bytes(&mut source)? != expected {
-        return Err("Файл изменён другим процессом; запись отменена".into());
+        return Err("File modified by another process; record cancelled".into());
     }
     let transaction = tempfile::Builder::new()
         .prefix(&prefix(path))
@@ -432,9 +438,7 @@ fn replace_with(
     if let Err(error) = claim(&source, path, &captured) {
         let _ = fs::remove_file(dir.join("PENDING"));
         let _ = fs::remove_dir(&dir);
-        return Err(format!(
-            "Не переместить файл для безопасной записи: {error}"
-        ));
+        return Err(format!("Do not move the file for secure writing: {error}"));
     }
     sync_dir(&dir)?;
     sync_parent_dir(path)?;
@@ -448,27 +452,27 @@ fn replace_with(
         #[cfg(unix)]
         {
             if fs::read(&captured).map_err(|e| e.to_string())? != expected {
-                return Err("Во время захвата установлена другая версия; запись отменена".into());
+                return Err("At the time of capture, another version is installed; the recording is canceled.".into());
             }
         }
         if bytes(&mut source)? != expected {
-            return Err("Файл изменился во время подготовки записи".into());
+            return Err("The file changed during the recording.".into());
         }
         hook(Stage::Publish);
         if let Some(replacement) = replacement {
             replacement.persist_noclobber(path).map_err(|e| {
                 format!(
-                    "Новая версия появилась во время записи; она сохранена ({})",
+                    "A new version appeared during the recording; it is saved ({})",
                     e.error
                 )
             })?;
             sync_parent_dir(path)?;
         } else if fs::symlink_metadata(path).is_ok() {
-            return Err("Файл обновлён во время удаления; новая версия сохранена".into());
+            return Err("File updated at time of deletion; new version saved".into());
         }
         #[cfg(unix)]
         if fs::read(&captured).map_err(|e| e.to_string())? != expected {
-            return Err("Запись через прежний открытый файл обнаружена; сохранённая версия требует проверки".into());
+            return Err("Recording through the former open file is detected; the saved version requires verification".into());
         }
         Ok(())
     })();
@@ -481,10 +485,10 @@ fn replace_with(
         }
         // A failed recovery means the updater's destination stays untouched.
         return Err(format!(
-            "{error}. Сохранённый файл: {}{}",
+            "{error}.Save file: {}{}",
             captured.display(),
             recovery
-                .map(|e| format!("; восстановление без перезаписи: {e}"))
+                .map(|e| format!("Recovery without rewriting: {e}"))
                 .unwrap_or_default()
         ));
     }
@@ -714,7 +718,7 @@ mod tests {
             "main.js",
             "current.json",
             "my app.exe",
-            "настройки.json",
+            "settings.json",
         ] {
             let path = dir.path().join(name);
             replace(&path, None, Some(b"original")).unwrap();
@@ -834,7 +838,11 @@ mod tests {
         assert!(!should_cleanup_unix_capture(0, Ok(empty), true));
         assert!(!should_cleanup_unix_capture(2, Ok(empty), true));
         assert!(!should_cleanup_unix_capture(1, Ok(&busy), true));
-        assert!(!should_cleanup_unix_capture(1, Err("lsof unavailable"), true));
+        assert!(!should_cleanup_unix_capture(
+            1,
+            Err("lsof unavailable"),
+            true
+        ));
         assert!(!should_cleanup_unix_capture(1, Ok(empty), false));
     }
 

@@ -1,25 +1,21 @@
-# Провайдеры DNS и наблюдение за моделью
+# DNS providers and model log monitoring
 
-Конфигурация `network.json` создаётся при настройке подключения:
+Configuring the connection creates `network.json` in the following location.
 
-- Windows: `%LOCALAPPDATA%\AntigravityBypass\network\network.json`.
-- macOS: `~/Library/Application Support/AntigravityBypass/network/network.json`.
+- Windows — `%LOCALAPPDATA%\AntigravityBypass\network\network.json`
+- macOS — `~/Library/Application Support/AntigravityBypass/network/network.json`
 
-Служба читает настройки того пользователя, который включил обход. После изменения
-провайдеров повторите настройку подключения, чтобы обновить системные правила DNS,
-физические маршруты и закреплённые IP. Процесс DNS перечитывает список при запросах;
-ответы из кэша предыдущей конфигурации не используются.
+The service reads settings for the user who enabled the bypass. After changing providers, configure the
+connection again to update system DNS rules, physical routes, and pinned IPs. The relay reloads the provider
+list when processing requests and discards cached answers from the previous configuration.
 
-Для адресных запросов к доменам Agent быстрый обычный ответ Google остаётся
-резервным до 300 мс, пока отвечают другие адреса того же DoH-провайдера.
-Если приходит подходящий альтернативный адрес, он участвует в дальнейшем
-подборе маршрута. Закрепление IP по-прежнему требует успешной проверки TLS/HTTP.
-В резервных системных правилах сохраняются все настроенные UDP-адреса активных
-провайдеров. Если подмена подтверждена, первыми указываются ответившие серверы,
-за ними — остальные адреса тех же провайдеров. Повторяющиеся IP указываются один раз.
+For Agent domains, a fast ordinary Google response is held as a fallback for up to 300 ms while other
+addresses from the same DoH provider respond. A suitable alternative address enters route selection and
+must pass TLS and HTTP checks before it is pinned. Fallback system rules include every configured UDP
+address for active providers. When a DNS substitution is confirmed, servers that answered come first,
+followed by other addresses from those providers. Duplicate IP addresses appear once.
 
-Пример настройки дополнительных провайдеров (адреса `.example` и `192.0.2.0/24`
-демонстрационные, замените их своими):
+The following example uses reserved demonstration addresses. Replace them with your provider details.
 
 ```json
 {
@@ -39,26 +35,26 @@
 }
 ```
 
-По умолчанию программа опрашивает Pereval (`pereval.top`) и MagicDNS (`magicdns.ru`)
-по DoH. UDP-серверы можно добавить в `extra_udp`.
-У `pereval.top` используется DoH endpoint `https://free.pereval.top/dns-query`
-с bootstrap-адресом `153.80.200.170`.
-У `magicdns.ru` используется DoH endpoint `https://dns.magicdns.ru/dns-query`
-с bootstrap-адресами `217.144.190.216` (DE, основной) и `109.120.187.249` (FI, резервный).
-Если провайдер блокирует стандартный адрес MagicDNS по ТСПУ, можно вручную указать
-один из альтернативных эндпоинтов на тех же двух bootstrap-адресах:
-`https://dns.magicdns.ru:8443/dns-query`, `https://api.magicinfo.art/dns-query`
-(а также пути `/rpc`, `/sync`, `/gateway`), например:
+The default DoH providers are Pereval (`pereval.top`) and MagicDNS (`magicdns.ru`). You can add UDP
+servers to `extra_udp`.
+
+| Provider | DoH endpoint | Bootstrap addresses |
+| --- | --- | --- |
+| `pereval.top` | `https://free.pereval.top/dns-query` | `153.80.200.170` |
+| `magicdns.ru` | `https://dns.magicdns.ru/dns-query` | `217.144.190.216` (Germany, primary), `109.120.187.249` (Finland, fallback) |
+
+If your ISP blocks the default MagicDNS endpoint over TCP, you can configure
+`https://dns.magicdns.ru:8443/dns-query` or `https://api.magicinfo.art/dns-query` using the same two
+bootstrap addresses. Supported paths also include `/rpc`, `/sync`, and `/gateway`.
 
 ```json
 {"name":"magicdns.ru","url":"https://api.magicinfo.art/dns-query","bootstrap":["217.144.190.216","109.120.187.249"]}
 ```
 
-При обновлении со стандартной конфигурации прежних версий (`dns-ai.ru` или пары
-`dns-ai.ru` + `eu.geohide.ru`, если `extra_udp`, `disabled_providers` и `provider_order`
-пусты) пул `doh` автоматически переводится на `pereval.top` и `magicdns.ru`. Если вы
-меняли пул, bootstrap-адреса, порядок или отключали провайдеров, пользовательские
-настройки сохраняются; актуальные провайдеры можно добавить в массив `doh` вручную:
+The previous default DoH pool (`dns-ai.ru` alone or with `eu.geohide.ru`) migrates automatically to
+`pereval.top` and `magicdns.ru` if `extra_udp`, `disabled_providers`, and `provider_order` are empty.
+Customized pools, bootstrap addresses, order, and disabled providers are preserved. You can add the
+current defaults to the `doh` array manually.
 
 ```json
 [
@@ -67,178 +63,153 @@
 ]
 ```
 
-Поле `doh` заменяет стандартный список DoH. Чтобы оставить только UDP, задайте
-пустой `doh` и добавьте серверы в `extra_udp`. `disabled_providers` отключает
-указанных провайдеров. Хотя бы один провайдер должен быть включён. Имена уникальны
-и чувствительны к регистру. По умолчанию DoH-провайдеры из `doh` опрашиваются в
-порядке записи (в стандартной конфигурации сначала `pereval.top`, затем `magicdns.ru`)
-и имеют приоритет над `extra_udp`. В `provider_order` перечисляются предпочтительные
-провайдеры, остальные следуют за ними (например, `"provider_order": ["magicdns.ru"]`
-ставит `magicdns.ru` первым). Подмена для конкретного домена имеет больший
-приоритет, чем положение в списке: обычный ответ Google не вытесняет подмену.
-Имена удалённых встроенных провайдеров (`xbox-dns.ru`, `comss.one`, `geohide.ru`,
-`dns-ai.ru`, `eu.geohide.ru`) убираются из `provider_order` и `disabled_providers`,
-если одноимённый провайдер не задан явно в `doh` или `extra_udp`. Если старый файл
-содержит `"doh": []` и полагался на встроенный UDP, сначала добавьте адреса в
-`extra_udp` или удалите поле `doh`, чтобы включить оба стандартных DoH-провайдера.
-При настройке ранняя dev-метка удаляется из `network.json`, чтобы файл прочитала
-v2.5.0. Настроенные серверы сохраняются. Если вручную настроен GeoHide EU по DoH,
-при подборе маршрута Agent также проверяются запасные европейские TLS-адреса GeoHide.
+The `doh` field replaces the default DoH list. For UDP-only operation, set `doh` to an empty array
+and add servers to `extra_udp`. The `disabled_providers` field disables named providers. At least one
+provider must remain enabled. Provider names are unique and case sensitive.
 
-DoH использует HTTPS с проверкой сертификата и имени сервера, без системного HTTP
-proxy. Bootstrap задаёт адрес подключения, сохраняя имя сервера для TLS. Эти IP не
-записываются как UDP nameserver. Если bootstrap-адреса молчат 750 мс либо все
-завершились ошибкой, запускается одна попытка через системный DNS. Все попытки
-ограничены общим сроком; проверка сертификата и имени сохраняется. Устаревший
-список не должен отключать исправный DoH-сервер. DoH обслуживается локальной DNS-службой.
-Если релей недоступен, Windows использует настроенные UDP DNS или проверенные
-записи `hosts` для Agent. На macOS резервные UDP DNS должны быть настроены явно.
-При обновлении уже действующих правил ошибка запуска или отсутствие пригодного
-A-ответа на контрольные запросы останавливает настройку. Прежние правила DNS,
-маршруты и настройки релея сохраняются. DNS-проверки Agent и Gemini/AI Studio
-учитываются раздельно. На Linux настройка DNS требует работающей службы.
-В прежнем режиме Windows IPv4 bootstrap и дополнительные UDP IP входят в
-закреплённые физические маршруты. Без bootstrap разрешение имени DoH сервера
-зависит от системного DNS.
+DoH providers are queried in the order they appear in `doh` and take priority over `extra_udp`. The
+default order is `pereval.top` followed by `magicdns.ru`. Put preferred providers in `provider_order`
+to move them ahead of the others. For example, `"provider_order": ["magicdns.ru"]` puts MagicDNS first.
+For a given domain, a substituted answer takes priority over an ordinary Google response regardless
+of provider order.
 
-### Автоматическое подключение Windows
+The old built-in provider names `xbox-dns.ru`, `comss.one`, `geohide.ru`, `dns-ai.ru`, and
+`eu.geohide.ru` are removed from `provider_order` and `disabled_providers` unless a provider
+with the same name is explicitly configured in `doh` or `extra_udp`. If an old configuration
+has `"doh": []` and relied on built-in UDP servers, add addresses to `extra_udp` or remove the
+`doh` field to enable both default DoH providers. Setup removes the early development marker so
+v2.5.0 can read the file. Configured servers are preserved. If GeoHide EU over DoH is configured
+manually, route selection for Agent also tests GeoHide's fallback European TLS addresses.
 
-Пункты **[1] Включить обход** и **[3] Настроить только подключение**, а также
-команды `unlock` и `dns` на Windows используют системные маршруты для
-DNS-провайдеров и сервисов. При переходе со старой настройки утилита
-снимает свои закреплённые маршруты и проверяет подключение. Если проверка на
-этапе подготовки завершается ошибкой, она возвращает снятые маршруты.
+DoH uses HTTPS with certificate and hostname verification and connects without the system HTTP
+proxy. Bootstrap addresses provide connection IPs while retaining the server name for TLS. They
+are distinct from UDP nameservers. After 750 ms without a bootstrap response, or when all bootstrap
+attempts fail, the service tries the system resolver once. All attempts share a deadline and retain
+certificate and hostname verification.
 
-После включения или отключения VPN новые соединения используют маршрут Windows.
-Фоновая служба сбрасывает кэш ответов и соединений DoH и подбирает замену
-недоступным закреплённым адресам Antigravity. Если проверенные замены пока
-недоступны, служба сохраняет текущие записи и повторяет проверку. При смене
-сети во время запроса его может потребоваться повторить.
+The local DNS service handles DoH. If the relay is unavailable, Windows uses configured UDP DNS or
+verified `hosts` entries for Agent. macOS requires explicit UDP fallback DNS settings. When updating
+active rules, a startup failure or missing suitable A record for the control queries stops setup
+and preserves the previous DNS rules, routes, and relay settings. Agent and Gemini/AI Studio checks
+are evaluated separately. Linux DNS setup requires a running service. In legacy Windows mode,
+IPv4 bootstrap and additional UDP addresses use pinned physical routes. Without bootstrap addresses,
+the DoH hostname is resolved through system DNS.
 
-VPN в режиме TUN (например, sing-box со строгой маршрутизацией) может
-блокировать DNS-запросы к локальной службе. Тогда пункт [1] записывает правила
-DNS без неё: Antigravity работает через проверенные записи `hosts`, а веб-версии
-Gemini и AI Studio — через VPN. Входные данные этих правил сохраняются в
-`dns-rules.json` в папке службы. После каждой смены сети служба проверяет, отвечает
-ли она на своём адресе для доменов Antigravity. Если результат изменился и
-подтвердился повторной проверкой через 2 секунды, служба под той же блокировкой,
-что и пункт [1], переписывает тот же набор правил с собой или без себя и
-сбрасывает кэш DNS. Так после отключения VPN Gemini и AI Studio в браузере идут
-через обход, а после включения снова передаются VPN. Откат [6] останавливает
-службу и удаляет `dns-rules.json` вместе с правилами.
+### Automatic Windows connection
 
-Пункт **[1]** запускает Antigravity App или IDE с локальным прокси в сеансе
-текущего пользователя Windows. После включения CONNECT приложение можно
-запустить повторно командой `antigravity-bypass-windows.exe --connect-launch app`
-(без повышения прав).
-Если при активном VPN DNS для Gemini и AI Studio не подтверждается, пункт [1]
-сообщает, как веб-версии будут работать: через VPN, а после его отключения —
-через обход (см. выше). Если локальная служба при этом доступна, а DNS всё же не
-подтверждён, пункт советует отключить VPN и повторить настройку. Отдельный
-браузер утилита не запускает; профиль Chrome, оставшийся от прежних версий,
-удаляется при следующем запуске пункта [1] или [6].
-При отключённом UAC пункт [1] запускает CONNECT в обычном для этого профиля
-сеансе Проводника. У администраторского профиля этот сеанс использует
-административный токен. Если запуск не удался, применённые DNS и `hosts`
-продолжают действовать.
+On Windows, **[1] Enable bypass**, **[3] Configure connection only**, `unlock`, and `dns` use system
+routes for DNS providers and services. When migrating from the previous configuration, the tool
+removes its pinned routes and tests connectivity. It restores those routes if the preparatory
+check fails.
 
-Когда локальный DNS работает, прокси использует системное разрешение имён и
-маршруты Windows. При блокировке локального DNS прокси сначала перепроверяет
-сохранённые адреса нужного AI-домена через текущий туннель. Если они недоступны,
-он запрашивает HTTPS DNS по bootstrap-адресам внутри VPN. Перед передачей
-трафика прокси проверяет TLS-имя и доступность адреса через текущий туннель.
-При отсутствии такого маршрута запрос можно повторить после восстановления VPN.
-Правила Kill Switch остаются в силе. Откат в пункте **[6]** выключает запасной
-путь для новых запросов.
+New connections use the Windows route after a VPN connects or disconnects. The background service
+clears its DoH response and connection caches and looks for replacements for unreachable pinned
+Antigravity addresses. It preserves current entries and retries if it cannot verify a replacement.
+Retry any request that was in progress when the network changed.
 
-Маршруты внутри VPN-клиента влияют на доступность серверов. CONNECT защищает
-только управляемые сеансы. Сценарий, который лежит в основе решения, описан
-в [issue #41](https://github.com/vezlin1/antigravity-bypass-russia/issues/41).
+A TUN VPN such as sing-box with strict routing can block requests to the local DNS service. If that
+happens, option [1] configures DNS without the local service. Antigravity uses verified `hosts`
+entries, while Gemini and AI Studio use the VPN. The service stores rule inputs in `dns-rules.json`.
+After a network change it tests its own address for Antigravity DNS queries. If the result changes
+and a second check two seconds later confirms it, the service takes the same lock as option [1],
+rewrites the rules with or without the local relay, and clears the DNS cache. Gemini and AI Studio
+resume using the bypass when the VPN disconnects and switch back to the VPN when it reconnects.
+Option [6] stops the service and removes the rules and `dns-rules.json`.
 
-### Проверка на Windows 17 ноября 2026 года
+Option [1] starts Antigravity App or IDE with a local CONNECT proxy in the current Windows user
+session. Once CONNECT is enabled, relaunch with `antigravity-bypass-windows.exe --connect-launch app`
+without elevation. If DNS for Gemini and AI Studio cannot be verified with the VPN active, the
+tool explains how web traffic will be handled. If the local service is reachable but DNS fails
+verification, disconnect the VPN and repeat setup. The tool opens Antigravity without starting a
+separate browser. Option [1] or [6] removes the Chrome profile left by earlier versions.
 
-При проверке из одной сети результат зависел от интерфейса. Через обычный маршрут
-старые и новые UDP-адреса GeoHide возвращали адреса Google, совпадавшие с ответом
-контрольных DNS. Через физический интерфейс, который выбирает утилита, оба новых
-UDP-адреса не дали пригодного ответа в отведённое время.
+With UAC disabled, option [1] starts CONNECT in the profile's usual Explorer session. An administrator
+profile uses an administrator token in that session. If launch fails, the applied DNS settings
+and `hosts` entries continue to work.
 
-| DoH через физический интерфейс | Cloud Code | Daily Cloud Code | AI Code | Generative Language |
+When local DNS is available, CONNECT uses system name resolution and Windows routes. Otherwise it
+rechecks saved AI domain addresses through the current VPN tunnel and, if necessary, requests DoH
+at the bootstrap addresses inside the VPN. It checks the TLS hostname and address reachability
+before forwarding traffic. Retry once the VPN route is restored. The VPN kill switch still applies.
+Option **[6] Disable bypass** turns off this fallback for new requests. CONNECT applies to sessions
+launched with the proxy. See [issue #41](https://github.com/vezlin1/antigravity-bypass-russia/issues/41).
+
+### Windows validation on November 17, 2026
+
+On the same network, results varied by interface. Over the normal route, both old and new GeoHide UDP
+addresses returned Google IPs that matched the reference resolver responses. Through the physical
+interface selected by the tool, neither new UDP address returned a usable answer before the deadline.
+
+| DoH through a physical interface | Cloud Code | Daily Cloud Code | AI Code | Generative Language |
 | --- | --- | --- | --- | --- |
-| DNS-AI | Подмена | Подмена | Обычный ответ | Подмена |
-| GeoHide EU | Обычный ответ | Подмена | Подмена | Подмена |
+| DNS-AI | Substitution | Substitution | The usual answer | Substitution |
+| GeoHide EU | The usual answer | Substitution | Substitution | Substitution |
 
-На этом ПК все четыре выбранных узла прошли проверку сертификата своего домена
-и ответили HTTP 404 на `HEAD /`. Контрольный порт релея 15353 отвечал, а локальные
-пакеты UDP на порт 53 не доходили даже до отдельного тестового сокета. В таком
-режиме Agent использует закрепления в hosts. Проверяйте браузерные сервисы
-отдельно. Доступ аккаунта и результат генерации проверяются запросом в приложении.
+On the test PC, all four selected nodes passed hostname and certificate checks and returned HTTP
+404 for `HEAD /`. The relay control port 15353 answered, while local UDP traffic to port 53 failed
+to reach even a separate test socket. In this case Agent uses pinned `hosts` entries. Check browser
+services separately. To verify account access and generation, send a request from the app.
 
-При выборе закреплённых IP выполняются полный TLS handshake, проверка системным
-хранилищем доверия, проверка имени и HTTP HEAD. Ответы 401/403/404 не означают отказ
-TLS и не доказывают доступ к модели. HTTP 5xx, TLS alert, неверный сертификат и
-таймаут исключают адрес. Старый IP проходит ту же проверку. При полном провале
-подбора прежний файл `hosts` и сохранённый рейтинг остаются на месте. Два таймаута
-не отличают устаревший IP от временного обрыва сети и не подтверждают рабочий
-путь через системный DNS, поэтому автоматически снимать закрепления небезопасно.
-Для daily и остальных обязательных доменов Agent нужны проверенные маршруты.
-Если из сети недоступен только обычный `cloudcode-pa.googleapis.com`, настройка
-продолжается без него, а клиенты сразу после неё переключаются на daily. На Windows
-и macOS это App, IDE и CLI, на Linux только IDE: там при найденных App или CLI обычный
-адрес остаётся обязательным. После пропуска утилита подсказывает, что осталось
-сделать: перезапустить открытый Antigravity, открыть новый терминал для CLI.
-Пользовательский endpoint сохраняется, и о нём выводится отдельное предупреждение.
+Selection of pinned IPs requires a full TLS handshake, certificate verification using the system
+trust store, hostname verification, and an HTTP HEAD request. HTTP 401, 403, and 404 establish a
+working TLS connection but do not establish model access. HTTP 5xx, a TLS alert, an invalid
+certificate, or a timeout disqualifies an address. Existing IPs undergo the same checks. If route
+selection fails completely, the tool preserves the previous `hosts` file and route rankings.
+Two timeouts are insufficient to distinguish a stale IP from a transient outage or show that
+system DNS provides a working route, so the tool keeps pinned entries.
 
-На macOS для App значение `CLOUD_CODE_URL` задаётся в сеансе пользователя
-(`launchctl setenv`) и повторяется при входе в систему через LaunchAgent
-`~/Library/LaunchAgents/com.antigravity.bypass.daily-endpoint.plist`. Для CLI в
-`~/.zshenv` (и в `~/.bash_profile`, если он есть) добавляется блок между строками
-`# >>> antigravity-bypass-russia: CLOUD_CODE_URL >>>` и
-`# <<< antigravity-bypass-russia: CLOUD_CODE_URL <<<`. Если профиль уже задаёт
-`CLOUD_CODE_URL`, он не меняется. Откат удаляет только этот блок и этот LaunchAgent
-и возвращает прежнее значение сеанса, если его не меняли после настройки.
-При недоступности daily настройка останавливается до записи блока `hosts`,
-рейтинга и правил DNS. Временные маршруты Windows для проверки откатываются.
+Daily and other required Agent domains need verified routes. When only
+`cloudcode-pa.googleapis.com` is unavailable, setup can skip it and switch supported clients to daily.
+This applies to App, IDE, and CLI on Windows and macOS, and to IDE on Linux. On Linux, the primary
+address remains mandatory if App or CLI is installed. Restart Antigravity and open a new terminal
+for CLI when prompted. The tool preserves custom endpoints and displays a separate warning.
 
-Домены, не прошедшие проверку, проверяются ещё раз через 3 секунды со свежим
-ответом DNS. Если адрес домена не прошёл и повторную проверку, в ошибке указан
-самый дальний этап, до которого дошли кандидаты, и совет для него:
+On macOS, the tool sets `CLOUD_CODE_URL` for App in the user session with `launchctl setenv` and
+sets it again at login through `~/Library/LaunchAgents/com.antigravity.bypass.daily-endpoint.plist`.
+For CLI, it adds a marked block in `~/.zshenv` and in `~/.bash_profile` if present. The lines are
+`# >>> antigravity-bypass-russia: CLOUD_CODE_URL >>>` and
+`# <<< antigravity-bypass-russia: CLOUD_CODE_URL <<<`. The tool preserves a value already defined
+by a shell profile. Rollback removes the marked block and LaunchAgent and restores the previous
+session value if it has not changed since setup. If daily is unavailable, setup stops before
+writing `hosts`, route rankings, or DNS rules. It also removes temporary Windows test routes.
 
-| Этап | Вероятная причина |
-|------|-------------------|
-| DNS не вернул адресов | Нет интернета или провайдер DNS недоступен |
-| нет TCP-подключения | Файрвол, антивирус или VPN с Kill Switch |
-| обрыв TLS | Блокировка по имени сайта у интернет-провайдера |
-| сертификат не прошёл проверку | Антивирус проверяет HTTPS-трафик |
-| сервер отвечает ошибкой HTTP 5xx | Релей временно перегружен |
+Domains that fail validation are checked again after three seconds with a fresh DNS response.
+If both checks fail, the error shows the furthest stage reached and the action to take.
 
-При полном включении и настройке DNS endpoint приложения переключается на daily
-только после успешного завершения настройки сети. Если проверка маршрутов или
-применение DNS завершились ошибкой, прежний endpoint сохраняется. Команда
-`patch-files` меняет только файлы приложения и не переключает endpoint.
+| Stage | Likely cause |
+| --- | --- |
+| DNS returned no addresses | No internet connection or unavailable DNS provider |
+| No TCP connection | Firewall, antivirus, or VPN kill switch |
+| TLS connection dropped | ISP hostname filtering |
+| Certificate verification failed | Antivirus inspecting HTTPS traffic |
+| Server returned HTTP 5xx | Temporary relay overload |
 
-Команда `report` добавляет `checks.dns_capabilities`: результат для каждого активного
-провайдера и проверяемого домена Antigravity/Studio. Номер провайдера соответствует
-`checks.configuration.active_providers`. Статусы `substituted`, `PASSTHROUGH`,
-`sibling`, `unknown`, `no_addresses`, `timeout_or_error` описывают DNS-проверку.
-Сравнение с эталонным DNS — эвристика маршрутизации, а не проверка модели или
-аккаунта. Пользовательские имена провайдеров и URL не экспортируются.
+A full bypass or DNS setup switches the application endpoint to daily only after the network
+configuration succeeds. Failed route validation or DNS setup leaves the previous endpoint in
+place. The `patch-files` command only changes application files.
 
-`status`, экран меню, проверка подключения и `report` читают последние события
-журналов при открытии. Наблюдение пассивное: оно не отправляет запросы модели и не
-переключает маршруты. По умолчанию проверяются каталоги `logs` продуктов Antigravity,
-Antigravity IDE и Google Antigravity в AppData/Roaming или Library/Application Support.
-Массив `log_roots` позволяет указать другие абсолютные пути, в том числе журналы CLI.
-`watch_region_errors: false` отключает чтение журналов.
+The `report` command includes `checks.dns_capabilities` with the results for every active
+provider and Antigravity or AI Studio domain tested. Provider numbers match
+`checks.configuration.active_providers`. DNS result codes are `substituted`, `PASSTHROUGH`,
+`sibling`, `unknown`, `no_addresses`, and `timeout_or_error`. Comparing results against a reference
+resolver helps assess routing. The report excludes custom provider names and URLs.
 
-Поддерживаются файлы `.log` и их ротации с `language_server`, `language-server` или
-`antigravity` в имени, даты ISO и стандартные Go log timestamps. Учитываются события
-за 15 минут: `StreamGenerateContent` с `ResponseID`, региональный отказ, требование
-верификации и ошибка запроса. Начало ответа **не подтверждает завершение**. Старые,
-неизвестные и не имеющие времени строки не превращаются в положительный статус.
-Последняя ошибка отдельно сохраняется в сводке текущего временного окна, даже если
-после неё зарегистрировано начало нового ответа.
+## Model log monitoring
 
-Чтение ограничено числом файлов, размером и временем; неполный результат отмечается
-`partial`. В отчёт попадают только категории и время событий, без строк журналов,
-ResponseID, текстов запросов, токенов и путей. Поле `model_access` по-прежнему указывает,
-что утилита сама не проверяла доступ; наблюдения находятся в `checks.model_observation`.
+The `status` and `report` commands, interactive menu, and connection check read recent log events.
+Monitoring is passive and sends no model requests or route changes. By default, the tool checks
+the `logs` directories for Antigravity, Antigravity IDE, and Google Antigravity under AppData/Roaming
+or Library/Application Support. Add absolute paths, including CLI log directories, to
+`log_roots` for other locations. Set `watch_region_errors: false` to disable log monitoring.
+
+The tool reads `.log` files and rotated logs with `language_server`, `language-server`, or
+`antigravity` in the name. It recognizes ISO dates and standard Go timestamps. The 15-minute window
+includes `StreamGenerateContent` with a `ResponseID`, region refusals, verification requirements,
+and request errors. A start event confirms that a response began. Old, unrecognized, and untimed
+lines do not count as success, and the most recent error stays in the summary even if a later
+response starts.
+
+File count, size, and time limits bound log reading. The report marks an incomplete scan as
+`partial`. It includes event categories and timestamps and excludes raw log lines, ResponseID,
+request text, tokens, and paths. `model_access` indicates that the tool did not independently verify
+model access, and `checks.model_observation` contains the findings from logs.

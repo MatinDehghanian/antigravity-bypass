@@ -78,30 +78,28 @@ pub fn mark(tone: Tone) -> String {
     paint(tone, tone.icon())
 }
 
-/// Icon and text in one colour: "✓ Включён".
+/// Icon and text in one colour, such as "✓ Enabled".
 pub fn status(tone: Tone, text: &str) -> String {
     paint(tone, &format!("{} {text}", tone.icon()))
 }
 
-/// Russian plural form for `count`: forms are for 1, 2–4 and 5+ ("ответ",
-/// "ответа", "ответов"); 11–14 take the last one.
-pub fn plural(count: u64, forms: [&'static str; 3]) -> &'static str {
-    match (count % 10, count % 100) {
-        (_, 11..=14) => forms[2],
-        (1, _) => forms[0],
-        (2..=4, _) => forms[1],
-        _ => forms[2],
+/// English singular and plural forms.
+pub fn plural(count: u64, [singular, plural]: [&'static str; 2]) -> &'static str {
+    if count == 1 {
+        singular
+    } else {
+        plural
     }
 }
 
-/// "только что", "5 мин назад", "3 ч назад", "2 дн назад".
 pub fn ago(seconds: u64) -> String {
-    match seconds {
-        0..=59 => "только что".into(),
-        60..=3599 => format!("{} мин назад", seconds / 60),
-        3600..=86_399 => format!("{} ч назад", seconds / 3600),
-        _ => format!("{} дн назад", seconds / 86_400),
-    }
+    let (count, forms) = match seconds {
+        0..=59 => return "just now".into(),
+        60..=3599 => (seconds / 60, ["minute", "minutes"]),
+        3600..=86_399 => (seconds / 3600, ["hour", "hours"]),
+        _ => (seconds / 86_400, ["day", "days"]),
+    };
+    format!("{count} {} ago", plural(count, forms))
 }
 
 /// Characters a string takes on screen, without colour codes.
@@ -297,33 +295,23 @@ mod tests {
 
     #[test]
     fn colour_codes_take_no_space_and_can_be_removed() {
-        let text = "\x1b[92m✓ Включён\x1b[0m";
+        let text = "\x1b[92m✓ Enabled\x1b[0m";
         assert_eq!(visible_width(text), 9);
-        assert_eq!(strip(text), "✓ Включён");
-        assert_eq!(visible_width("Обход"), 5);
+        assert_eq!(strip(text), "✓ Enabled");
+        assert_eq!(visible_width("Bypass"), 6);
     }
 
     #[test]
     fn plurals_and_elapsed_time_read_naturally() {
-        let forms = ["ответ", "ответа", "ответов"];
+        let forms = ["reply", "replies"];
         assert_eq!(
-            [1, 2, 5, 11, 12, 21, 22, 111, 1001].map(|n| plural(n, forms)),
-            [
-                "ответ",
-                "ответа",
-                "ответов",
-                "ответов",
-                "ответов",
-                "ответ",
-                "ответа",
-                "ответов",
-                "ответ"
-            ]
+            [0, 1, 2, 21].map(|n| plural(n, forms)),
+            ["replies", "reply", "replies", "replies"]
         );
-        assert_eq!(ago(30), "только что");
-        assert_eq!(ago(300), "5 мин назад");
-        assert_eq!(ago(7200), "2 ч назад");
-        assert_eq!(ago(200_000), "2 дн назад");
+        assert_eq!(ago(30), "just now");
+        assert_eq!(ago(300), "5 minutes ago");
+        assert_eq!(ago(7200), "2 hours ago");
+        assert_eq!(ago(200_000), "2 days ago");
     }
 
     #[test]

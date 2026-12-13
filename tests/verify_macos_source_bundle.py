@@ -137,7 +137,7 @@ exec() {
     corrupted.write_bytes(script.replace(encoded, bad).encode("utf-8"))
     home = root / "corrupt payload"
     result = run(env(home), corrupted)
-    assert result.returncode == 1 and "повреждены" in result.stderr and not (home / "build.log").exists(), result
+    assert result.returncode == 1 and "corrupted" in result.stderr and not (home / "build.log").exists(), result
     print("PASS: payload checksum mismatch refuses before extraction/build")
 
 print("PASS: bundled sources match the current workspace; no installed software was changed")
